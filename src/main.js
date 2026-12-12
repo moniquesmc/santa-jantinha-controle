@@ -37,7 +37,7 @@ const CADS={
 };
 const adm=()=>S.dona||S.nivel==='total';
 const NIVEIS={total:['Total','Vê e mexe em tudo, inclusive custos, financeiro, relatórios e equipe.'],func:['Funcionário','Faz pedidos, produção, perdas, contagem e cadastra clientes. Não vê custos, financeiro, compras, relatórios nem equipe.']};
-const S={lotes:[],caixas:{},card:{},prod:{},rec:{},movs:[],compras:[],contas:{},pedidos:[],cad:{},niveis:{},nivel:'',email:'',nome:'',dona:false,acesso:[],cfg:{modo:'cmv',cmv:40,markup:3},ready:false,on:false};
+const S={fotos:{},lotes:[],caixas:{},card:{},prod:{},rec:{},movs:[],compras:[],contas:{},pedidos:[],cad:{},niveis:{},nivel:'',email:'',nome:'',dona:false,acesso:[],cfg:{modo:'cmv',cmv:40,markup:3},ready:false,on:false};
 Object.keys(CADS).forEach(k=>S.cad[k]={});
 let view='inicio',filtro={q:'',tipo:'',dia:hoje(),contas:'aberto',ctipo:'pagar'};
 
@@ -190,7 +190,7 @@ function openCaixa(dia){const cx=S.caixas[dia]||{},ps=vendasDia(dia);const esp={
 
 /* ---- produtos ---- */
 function cardProd(p){const c=custo(p),v=num(p.venda),pc=pct(c,v);const m=num(p.min),e=num(p.estoque);
-  return `<button class="card" data-prod="${esc(p.id)}"><div class="t"><strong>${esc(p.nome)} <span class="tag">${TIPOP[p.tipo]}</span>${p.est?' <span class="tag est">estimativa</span>':''}</strong>${v?`<span>${brl(v)}</span>`:''}</div>
+  return `<button class="card" data-prod="${esc(p.id)}"><div class="t"><strong>${S.fotos[p.id]?`<img class="thumb" src="${S.fotos[p.id].img}" alt="">`:''}${esc(p.nome)} <span class="tag">${TIPOP[p.tipo]}</span>${p.est?' <span class="tag est">estimativa</span>':''}</strong>${v?`<span>${brl(v)}</span>`:''}</div>
   ${adm()?`<div class="t"><span>Custo: <b>${brl(c)}</b>${p.tipo==='insumo'?` / ${esc(p.un)}`:''}</span>${v?`<span class="${pctCls(pc)}">custo = ${nf(pc,0)}% do preço</span>`:''}</div>`:''}
   ${p.tipo!=='kit'?`<div class="t"><span class="${baixo(p)?'bad':''}">Estoque: ${fmtQ(e,p.un)}${(()=>{const v=proxVal(p.id);return v?` <small class="${valCls(v)}">· ${valTxt(v)}</small>`:''})()}</span><small class="muted">mínimo ${fmtQ(m,p.un)}</small></div><div class="bar"><i class="${baixo(p)?'low':''}" style="width:${m>0?Math.max(0,Math.min(100,e/(m*2)*100)):100}%"></i></div>`:`<small class="muted">${(S.rec[p.id]?.itens||[]).length} itens no kit</small>`}</button>`}
 function listaProd(){const t=filtro.q.trim().toLowerCase();const ps=lista(S.prod).filter(p=>(!filtro.tipo||p.tipo===filtro.tipo)&&(!t||p.nome.toLowerCase().includes(t)));
@@ -297,6 +297,7 @@ const DUV=[
   ['Como a taxa da maquininha entra nas contas?','Em <a href="#cadastros">Cadastros</a> › Formas de pagamento, informe a taxa (%) de cada uma (ex.: crédito 3,5%). Em cada pedido, o app desconta essa taxa do valor a receber e do lucro. Em Vendas aparecem as taxas do dia e o valor líquido.'],
   ['Como vejo o lucro de verdade?','Em Configurações › <a href="#ajustes/relatorios">Relatórios</a>, escolha "Lucro real". Ele mostra, mês a mês: vendas − taxas da maquininha − custo dos produtos vendidos − perdas − despesas (carvão, gás, aluguel…). As compras de mercadoria não entram como despesa, porque já estão no custo dos produtos. As perdas usam o custo atual dos produtos (estimativa).'],
   ['Como lanço brinde ou devolução?','Em <a href="#cadastros">Cadastros</a> › Tipos de venda, cada tipo tem "Como entra no financeiro": venda normal, brinde ou devolução. No pedido, escolha o tipo de venda. Brinde: os itens saem do estoque e o custo aparece na DRE como brinde, sem entrar dinheiro. Devolução: o valor entra negativo nas vendas e no caixa daquela forma de pagamento. Os itens só voltam ao estoque se você marcar (comida devolvida normalmente vai fora).'],
+  ['Como coloco foto nos produtos?','Abra o produto em <a href="#produtos">Produtos</a> e toque em "Escolher foto" (no celular dá para tirar na hora). O app recorta em quadrado e diminui a foto sozinho. Salve, e em instantes ela aparece no cardápio digital. Para trocar ou tirar, abra o produto de novo.'],
   ['O que é a DRE e como categorizo as despesas?','A DRE mostra o resultado do mês em linhas: receita, descontos, taxas, impostos, custo dos produtos, perdas e cada grupo de despesa, até o lucro ou prejuízo. Cada tipo de despesa (em <a href="#cadastros">Cadastros</a> › Tipos de despesa) tem um "Grupo na DRE": ocupação, pessoal, operacionais, administrativas, marketing, financeiras, impostos ou outras. Ao lançar uma despesa em Financeiro, escolha o tipo, e ela cai no grupo certo. Veja em Configurações › Relatórios › DRE.'],
   ['Como funciona a validade e o lote?','Na compra, cada item tem Lote e Validade (opcionais). Na ordem de produção tem a Validade, e o lote é o número da OP. Se você colocar no produto quantos dias ele dura, a validade já vem sugerida. O app considera que o mais antigo é usado primeiro e avisa no Início o que vence em até 3 dias.'],
   ['Como funciona o cardápio digital?','Em a aba <a href="#cardapio">Cardápio</a> você copia o link para mandar aos clientes e preenche WhatsApp, endereço e horário. Os preços vêm do cadastro dos produtos. O que acabou no estoque some sozinho do cardápio. Para um produto que não controla estoque, desmarque "Esconder do cardápio quando acabar no estoque" no produto. O cliente monta o pedido e envia pelo WhatsApp.'],
@@ -452,7 +453,7 @@ const linkCard=()=>new URL('cardapio.html',location.href.split('#')[0]).href;
 function dispVenda(p){if(p.cardEsc===false)return true;const ch=baixaVenda(p.id,1);return Object.entries(ch).every(([k,c])=>{const x=P(k);return !x||x.tipo!=='acabado'||num(x.estoque)+num(c.d)>=-1e-9})}
 let cardT=0,cardSujo=false;function agendaCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;clearTimeout(cardT);cardT=setTimeout(syncCard,2500)}
 function syncCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;const want={};
-  lista(S.prod).filter(p=>(p.tipo==='acabado'||p.tipo==='kit')&&num(p.venda)>0&&p.cardapio!==false).forEach(p=>{want[p.id]={nome:p.nome,preco:r2(num(p.venda)),cat:p.cat||'Outros',desc:p.desc||'',porcao:S.rec[p.id]?.porcao||'',disp:dispVenda(p)}});
+  lista(S.prod).filter(p=>(p.tipo==='acabado'||p.tipo==='kit')&&num(p.venda)>0&&p.cardapio!==false).forEach(p=>{want[p.id]={nome:p.nome,preco:r2(num(p.venda)),cat:p.cat||'Outros',desc:p.desc||'',porcao:S.rec[p.id]?.porcao||'',disp:dispVenda(p),foto:S.fotos[p.id]?.img||''}});
   const ci=S.cfg.card||{};want._info={whats:ci.whats||'',end:ci.end||'',horario:ci.horas?resumoHoras(ci.horas):ci.horario||'',horas:ci.horas||null,maps:ci.maps||'',pix:ci.pix||'',pgs:lista(S.cad.pagamentos).map(x=>({id:x.id,nome:x.nome})),ens:lista(S.cad.entregas).map(x=>({id:x.id,nome:x.nome,taxa:num(x.taxa)})),aviso:ci.aviso||'',aberto:ci.aberto!==false,cats:lista(S.cad.categorias).map(c=>c.nome)};
   const strip=o=>{const {id,...r}=o||{};return JSON.stringify(Object.keys(r).sort().map(k=>[k,r[k]]))};
   const bt=batch();let n=0;
@@ -522,10 +523,14 @@ function sumBox(){const ins=F.tipo==='insumo',c=custoF(),v=ins?0:num(F.venda),pc
   <div class="l big"><span>Custo por ${F.tipo==='insumo'?esc(F.un):'unidade'}</span><span>${brl(c)}</span></div>
   ${v?`<div class="l"><span>Preço de venda</span><b>${brl(v)}</b></div><div class="l"><span>Custo representa</span><b class="${pctCls(pc)}">${nf(pc,1)}% do preço</b></div><div class="l"><span>Sobra por unidade (antes de outras despesas)</span><b>${brl(v-c)}</b></div>`:''}
   ${c>0&&!ins?`<div class="l"><span>Preço sugerido ${S.cfg.modo==='markup'?`(custo × ${nf(S.cfg.markup,2)})`:`(meta de ${nf(S.cfg.cmv,0)}%)`}</span><b>${brl(sg)}</b></div><div class="row"><button type="button" class="btn s" id="useSg">Usar preço sugerido</button></div>`:''}`}
+async function reduzFoto(file){const url=URL.createObjectURL(file);try{const img=await new Promise((ok,er)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=er;i.src=url});
+  const L=Math.min(img.naturalWidth,img.naturalHeight),T=560,c=document.createElement('canvas');c.width=c.height=T;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,T,T);
+  x.drawImage(img,(img.naturalWidth-L)/2,(img.naturalHeight-L)/2,L,L,0,0,T,T);
+  let q=.78,d=c.toDataURL('image/webp',q);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',q);while(d.length>140000&&q>.35){q-=.1;d=c.toDataURL(d.startsWith('data:image/webp')?'image/webp':'image/jpeg',q)}return d}finally{URL.revokeObjectURL(url)}}
 function editProd(id,tipoNovo){
   const p=id?{...P(id)}:{nome:'',tipo:tipoNovo||'insumo',cat:'',un:'un',pago:'',qtdc:1,custo:0,estoque:0,min:0,venda:0,est:false};
   const r=id&&S.rec[id]?clean(S.rec[id]):{rend:1,porcao:'',modo:'',itens:[]};
-  F={...p,rend:r.rend,porcao:r.porcao||'',modo:r.modo||'',itens:r.itens||[]};if(F.tipo!=='insumo'&&!F.itens.length)F.itens=[{r:'',q:0,fc:1}];
+  F={...p,foto:id?S.fotos[id]?.img||'':'',fotoMudou:false,rend:r.rend,porcao:r.porcao||'',modo:r.modo||'',itens:r.itens||[]};if(F.tipo!=='insumo'&&!F.itens.length)F.itens=[{r:'',q:0,fc:1}];
   const body=()=>{const t=F.tipo;return `
   <div class="seg">${['insumo','acabado','kit'].map(k=>`<button type="button" data-tp="${k}" class="${t===k?'on':''}">${TIPOP[k]}</button>`).join('')}</div>
   <p class="help">${{insumo:'Insumo: o que você compra para usar na produção (carne, arroz, embalagem).',acabado:'Produto acabado: o que você produz a partir dos insumos (espeto montado, arroz pronto) ou compra pronto para revender (refrigerante). Tem estoque.',kit:'Kit: combinação vendida junto, como a jantinha. Não tem estoque próprio; na venda, sai do estoque de cada item.'}[t]}</p>
@@ -535,6 +540,7 @@ function editProd(id,tipoNovo){
   ${t==='insumo'||(t==='acabado'&&!F.itens.some(i=>i.r))?`<div class="f2"><label>Paguei (R$)<input name="pago" ${t==='insumo'?'required':''} inputmode="decimal" value="${num(F.pago??F.custo)?nf(num(F.pago??F.custo)):''}"></label><label>Por quantos ${esc(F.un)}<input name="qtdc" required inputmode="decimal" value="${nf(num(F.qtdc)||1,3)}"></label></div>${t==='acabado'?'<p class="help">Use isto só se você compra pronto. Se você produz, preencha a ficha técnica abaixo.</p>':''}`:''}
   ${t!=='kit'?`<div class="f2"><label>Estoque atual (${esc(F.un)})<input name="estoque" inputmode="decimal" value="${nf(F.estoque,3)}"></label><label>Estoque mínimo (${esc(F.un)})<input name="min" inputmode="decimal" value="${nf(F.min,3)}"><small>Abaixo disso, avisa no Início.</small></label></div>`:''}
   ${t!=='insumo'?`<label>Preço de venda (R$)<input name="venda" ${t==='kit'?'required':''} inputmode="decimal" value="${num(F.venda)?nf(F.venda):''}" placeholder="Vazio se não vende sozinho"></label>`:''}
+  ${t!=='insumo'?`<div class="fotoBox"><div class="fprev" id="fPrev">${F.foto?`<img src="${F.foto}" alt="">`:'<span>Sem foto</span>'}</div><div><b style="font-size:14px">Foto do produto</b><p class="help" style="margin:2px 0 8px">Aparece no cardápio digital. Tire do celular ou escolha um arquivo; o app diminui a foto sozinho.</p><div class="row"><label class="btn s" style="margin:0;cursor:pointer">${F.foto?'Trocar foto':'Escolher foto'}<input type="file" accept="image/*" id="fFoto" hidden></label>${F.foto?'<button type="button" class="btn s x" id="fTira">Tirar foto</button>':''}</div></div></div>`:''}
   ${t!=='insumo'?`<label class="chk"><input type="checkbox" name="card" ${F.cardapio!==false?'checked':''}> Mostrar no cardápio digital (quando tiver preço de venda)</label><label class="chk"><input type="checkbox" name="cardesc" ${F.cardEsc!==false?'checked':''}> Esconder do cardápio quando acabar no estoque</label><label>Descrição no cardápio (opcional)<input name="desc" value="${esc(F.desc||'')}" placeholder="Ex.: alcatra macia com farofa da casa"></label>`:''}
   ${t!=='kit'?`<label>Validade (dias depois de comprar ou produzir)<input name="vdias" inputmode="numeric" value="${num(F.vdias)||''}" placeholder="Deixe vazio se não vence"><small>Usado para sugerir a data de validade dos lotes.</small></label>`:''}
   ${t!=='insumo'?`<div class="grp" style="margin:4px 0 0">${t==='kit'?'Itens do kit':'Ficha técnica (conversão dos insumos)'}</div>
@@ -550,19 +556,21 @@ function editProd(id,tipoNovo){
     const refresh=()=>{head(f);if(f.querySelector('#ings'))readIng(f);f.querySelectorAll('.ing').forEach((el,n)=>{el.querySelector('[data-c]').textContent='Custo: '+brl(itemCusto(F.itens[n]));const pm=el.querySelector('[data-pm]');if(pm)pm.textContent=pesoInfo(F.itens[n].pesos)});$('#sum').innerHTML=sumBox()};
     const redraw=()=>{refresh();f.innerHTML=body()};
     f.addEventListener('input',e=>{if(e.target.dataset.k==='r')return;refresh()});
-    f.addEventListener('change',e=>{if(e.target.dataset.k==='r'){refresh();const n=+e.target.closest('.ing').dataset.n;F.itens[n].u='';F.itens[n].q=0;e.target.closest('.ing').outerHTML=ingRow(F.itens[n],n);refresh()}else if(e.target.name==='un'){redraw()}});
+    f.addEventListener('change',async e=>{if(e.target.id==='fFoto'&&e.target.files[0]){refresh();try{F.foto=await reduzFoto(e.target.files[0]);F.fotoMudou=true;f.innerHTML=body();toast('Foto pronta. Toque em Salvar.')}catch(_){toast('Não deu para ler essa imagem.')}return}})
+    f.addEventListener('change',e=>{if(e.target.id==='fFoto')return;if(e.target.dataset.k==='r'){refresh();const n=+e.target.closest('.ing').dataset.n;F.itens[n].u='';F.itens[n].q=0;e.target.closest('.ing').outerHTML=ingRow(F.itens[n],n);refresh()}else if(e.target.name==='un'){redraw()}});
     f.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
       if(b.dataset.tp){refresh();F.tipo=b.dataset.tp;if(F.tipo==='kit')F.un='un';if(F.tipo!=='insumo'&&!F.itens.length)F.itens=[{r:'',q:0,fc:1}];f.innerHTML=body()}
       else if(b.dataset.rm!=null){refresh();F.itens.splice(+b.dataset.rm,1);$('#ings').innerHTML=F.itens.map(ingRow).join('');refresh()}
       else if(b.id==='addIng'){refresh();F.itens.push({r:'',q:0,fc:1});$('#ings').insertAdjacentHTML('beforeend',ingRow(F.itens.at(-1),F.itens.length-1));$('#ings .ing:last-child select').focus()}
       else if(b.dataset.usepeso!=null){const el=b.closest('.ing'),p=pesosList(el.querySelector('[data-k=pesos]').value);if(!p.length){toast('Digite os pesos primeiro.');return}el.querySelector('[data-k=q]').value=nf(p.reduce((a,c)=>a+c,0)/p.length,1);refresh();toast('Média colocada na quantidade.')}
+      else if(b.id==='fTira'){refresh();F.foto='';F.fotoMudou=true;f.innerHTML=body()}
       else if(b.id==='useSg'){refresh();f.venda.value=nf(sugerido(custoF()));refresh()}
       else if(b.id==='dupP'){refresh();const c=clean(F);c.id='';c.nome=F.nome+' (cópia)';c.estoque=0;dlg.close();F=c;openDlg('Novo produto',body(),mount)}
       else if(b.id==='delP'){const usado=lista(S.prod).filter(x=>(S.rec[x.id]?.itens||[]).some(i=>i.r===id));if(usado.length){toast('Usado em: '+usado.map(x=>x.nome).join(', ')+'. Tire de lá antes.');return}confirmBtn(b,()=>{const bt=batch();bt.delete(ref('produtos/'+id));bt.delete(ref('receitas/'+id));commit(bt,'Produto excluído.');dlg.close()})}});
     f.addEventListener('submit',e=>{e.preventDefault();refresh();if(!F.nome.trim()){f.nome.focus();toast('Dê um nome ao produto.');return}
       const k=F.id||newId('produtos');const comRec=F.tipo!=='insumo'&&F.itens.some(i=>i.r);
       const pd={id:k,nome:F.nome.trim(),tipo:F.tipo,cat:F.cat.trim(),un:F.tipo==='kit'?'un':F.un,pago:num(F.pago),qtdc:num(F.qtdc)||1,custo:comRec?r2(custoF()*1e4)/1e4:num(F.custo),estoque:F.tipo==='kit'?0:num(F.estoque),min:F.tipo==='kit'?0:num(F.min),venda:F.tipo==='insumo'?0:num(F.venda),est:!!F.est,cardapio:F.cardapio!==false,cardEsc:F.cardEsc!==false,desc:String(F.desc||'').trim(),vdias:F.tipo==='kit'?0:num(F.vdias)};
-      const bt=batch();bSet(bt,'produtos/'+k,pd);
+      const bt=batch();bSet(bt,'produtos/'+k,pd);if(F.fotoMudou){if(F.foto)bSet(bt,'fotos/'+k,{id:k,img:F.foto,t:Date.now()});else if(S.fotos[k])bt.delete(ref('fotos/'+k))}
       if(F.tipo!=='insumo')bSet(bt,'receitas/'+k,{id:k,rend:num(F.rend)||1,porcao:F.porcao||'',modo:F.modo||'',itens:F.itens.filter(i=>i.r)});else if(S.rec[k])bt.delete(ref('receitas/'+k));
       commit(bt,'Produto salvo.');dlg.close()});
   };
@@ -844,6 +852,7 @@ onAuthStateChanged(auth,async u=>{
     sub(collection(fs,'produtos'),s=>S.prod=toMap(s),'produtos');
     sub(collection(fs,'receitas'),s=>S.rec=toMap(s),'receitas');
     sub(query(collection(fs,'movs'),orderBy('t','desc'),limit(80)),s=>S.movs=s.docs.map(d=>({...d.data(),id:d.id})),'movs');
+    sub(collection(fs,'fotos'),s=>{S.fotos=toMap(s)},'fotos');
     sub(query(collection(fs,'encomendas'),orderBy('t','desc'),limit(60)),s=>{S.enc=s.docs.map(d=>({...d.data(),id:d.id}));avisaEnc()},'encomendas');
     sub(query(collection(fs,'lotes'),orderBy('t','desc'),limit(400)),s=>S.lotes=s.docs.map(d=>({...d.data(),id:d.id})),'lotes');
     sub(query(collection(fs,'caixas'),orderBy('dia','desc'),limit(90)),s=>S.caixas=toMap(s),'caixas');
