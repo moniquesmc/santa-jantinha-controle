@@ -73,10 +73,10 @@ function movDoc(tipo,desc,ch,extra={}){return {tipo,t:Date.now(),dia:agora(),des
 
 /* ================= navegação ================= */
 const ICON={inicio:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',vendas:'<path d="M3 4h2l2.4 11h11.2L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',produtos:'<path d="M4 7h16l-1.5 13h-13zM8 7a4 4 0 018 0"/>',producao:'<path d="M3 21V10l6 4V10l6 4V5h6v16z"/>',compras:'<path d="M3 7h13v10H3zM16 10h3l2 3v4h-5"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/>',financeiro:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',cadastros:'<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h4"/>',ajustes:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'};
-const TABS=[['inicio','Início'],['vendas','Vendas'],['produtos','Produtos'],['producao','Estoque e produção'],['compras','Compras'],['financeiro','Financeiro'],['cadastros','Cadastros'],['ajustes','Ajustes']];
+const TABS=[['inicio','Início'],['vendas','Vendas'],['produtos','Produtos'],['producao','Estoque e produção'],['compras','Compras'],['financeiro','Financeiro'],['cadastros','Cadastros']];
 const short={producao:'Estoque'};
 function renderTabs(){$('#tabs').innerHTML=TABS.map(([k,n])=>`<a href="#${k}" class="${view===k?'on':''}" ${view===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ICON[k]}</svg><span class="lg">${n}</span><span class="sm">${short[k]||n}</span></a>`).join('')}
-function route(){const h=location.hash.slice(1);view=TABS.some(t=>t[0]===h)?h:'inicio';filtro.q='';render();scrollTo(0,0)}
+function route(){const h=location.hash.slice(1);view=TABS.some(t=>t[0]===h)||h==='ajustes'?h:'inicio';filtro.q='';render();scrollTo(0,0)}
 addEventListener('hashchange',route);
 
 /* ================= telas ================= */
@@ -169,12 +169,32 @@ function vFinanceiro(){const ct=filtro.ctipo,rc=ct==='receber';const all=Object.
 function vCadastros(){return hero('Cadastros','Clientes, fornecedores, formas de pagamento, formas de entrega e tipos de venda.')+`<div class="wrap">${Object.entries(CADS).map(([k,c])=>`<h2>${c.t}</h2><div class="list">${lista(S.cad[k]).map(x=>`<button class="card" data-cad="${k}" data-id="${esc(x.id)}"><div class="t"><strong>${esc(x.nome)}</strong>${x.taxa!=null&&x.taxa!==''?`<span class="muted">${k==='pagamentos'?nf(x.taxa,2)+'%':brl(x.taxa)}</span>`:''}</div>${x.razao||x.tel||x.end||x.doc?`<small class="muted">${esc([x.razao,x.tel,x.end,x.doc].filter(Boolean).join(' · '))}</small>`:''}</button>`).join('')||'<div class="empty">Nenhum cadastro.</div>'}</div><div class="row" style="margin-top:8px"><button class="btn s" data-cad="${k}">+ Adicionar</button></div>`).join('')}</div>`}
 
 /* ---- ajustes ---- */
-function vAjustes(){const c=S.cfg;return hero('Ajustes','Preço sugerido e equipe.')+`<div class="wrap">
+const FUNDOS=[['#f5f5f3','Cinza claro (padrão)'],['#ffffff','Branco'],['#f6f1e7','Bege'],['#eef3f8','Azul claro'],['#eef5ee','Verde claro'],['#f8eeee','Rosa claro']];
+const DESTAQUES=[['#2b2b2b','Grafite (padrão)'],['#9c2a1c','Vermelho brasa'],['#2f5d3a','Verde'],['#24476b','Azul'],['#6b3f1d','Marrom']];
+const aparencia=()=>({tema:localStorage.getItem('sj-tema')||'auto',fundo:localStorage.getItem('sj-fundo')||'#f5f5f3',dest:localStorage.getItem('sj-dest')||'#2b2b2b'});
+function aplicaAparencia(){const a=aparencia(),r=document.documentElement;if(a.tema==='auto')r.removeAttribute('data-theme');else r.dataset.theme=a.tema;r.style.setProperty('--bgl',a.fundo);r.style.setProperty('--accl',a.dest)}
+aplicaAparencia();
+const cores=(lst,atual,k)=>`<div class="cores">${lst.map(([c,n])=>`<button type="button" class="cor ${c===atual?'on':''}" style="background:${c}" data-cor="${k}" data-v="${c}" title="${n}" aria-label="${n}"></button>`).join('')}<label class="muted" style="display:flex;align-items:center;gap:8px;margin:0">Outra cor <input type="color" data-corlivre="${k}" value="${atual}"></label></div>`;
+function vAjustes(){const c=S.cfg,a=aparencia(),ids=S.ideias||[];return hero('Configurações','Atualização do app, aparência, ideias de melhoria, preço sugerido e equipe.')+`<div class="wrap">
+  <h2>Atualizar o app</h2>
+  <p>${temNova?'<b>Tem uma versão nova do app.</b> Clique em atualizar para usar.':'Você está usando a versão mais nova. Se algo parecer desatualizado, clique em atualizar mesmo assim.'}</p>
+  <div class="row"><button class="btn ${temNova?'p':''}" id="btAtualizar">Atualizar agora</button></div>
+  <h2>Aparência</h2><p class="muted">Vale só para este aparelho. Cada pessoa pode deixar do seu jeito.</p>
+  <div class="seg">${[['auto','Automático'],['light','Claro'],['dark','Escuro']].map(([k,n])=>`<button type="button" data-tema="${k}" class="${a.tema===k?'on':''}">${n}</button>`).join('')}</div>
+  <p class="help" style="margin-top:6px">Automático segue o modo claro ou escuro do computador.</p>
+  <div class="grp">Cor de fundo</div>${cores(FUNDOS,a.fundo,'fundo')}
+  <p class="help">No modo escuro o fundo fica sempre escuro.</p>
+  <div class="grp">Cor dos botões principais</div>${cores(DESTAQUES,a.dest,'dest')}
+  <div class="row" style="margin-top:12px"><button type="button" class="btn s" id="apPadrao">Voltar ao padrão</button></div>
+  <h2>Ideias de melhoria</h2><p class="muted">Anote aqui o que pode melhorar no app ou no restaurante. Todo mundo da equipe vê.</p>
+  <textarea id="ideiaTxt" rows="3" placeholder="Ex.: mostrar o total vendido na semana" style="width:100%"></textarea>
+  <div class="row" style="margin-top:8px"><button class="btn p" id="addIdeia">Salvar ideia</button></div>
+  <div class="list" style="margin-top:12px">${ids.map(i=>`<div class="card"><div class="t"><span style="${i.feita?'text-decoration:line-through;color:var(--soft)':''}">${esc(i.texto)}</span><span class="row" style="flex:none"><button class="btn s" data-ideiaok="${esc(i.id)}">${i.feita?'Reabrir':'Feita'}</button><button class="btn s x" data-ideiadel="${esc(i.id)}">Apagar</button></span></div><small class="muted">${esc(i.porNome||i.por||'')} · ${brDia(i.dia)}${i.feita?' · feita':''}</small></div>`).join('')||'<div class="empty">Nenhuma ideia anotada ainda.</div>'}</div>
   <h2>Preço sugerido</h2>
   <div class="seg"><button data-modo="cmv" class="${c.modo!=='markup'?'on':''}">Meta de custo (%)</button><button data-modo="markup" class="${c.modo==='markup'?'on':''}">Multiplicar o custo</button></div>
   <div class="f2" style="margin-top:12px"><label>Meta de custo (%)<input id="cfgCmv" inputmode="decimal" value="${nf(c.cmv,1)}"><small>O custo deve ser no máximo esta parte do preço. Referência geral: 30% a 40%.</small></label>
   <label>Multiplicador<input id="cfgMk" inputmode="decimal" value="${nf(c.markup,2)}"><small>Preço = custo × este número.</small></label></div>
-  <div class="row" style="margin-top:12px"><button class="btn p" id="saveCfg">Salvar ajustes</button></div>
+  <div class="row" style="margin-top:12px"><button class="btn p" id="saveCfg">Salvar preço sugerido</button></div>
   <h2>Equipe</h2><p>Todas as pessoas liberadas aqui veem e alteram os mesmos dados. Cada uma entra com a própria conta Google.</p>
   ${S.dona?`<div class="list">${S.acesso.map(e=>`<div class="card"><div class="t"><span>${esc(e)}</span><button class="btn s x" data-rmail="${esc(e)}">Tirar acesso</button></div></div>`).join('')||'<div class="empty">Ninguém liberado ainda além de você.</div>'}</div>
   <div class="row" style="margin-top:10px"><input id="novoEmail" type="email" placeholder="email@gmail.com" style="flex:1 1 220px" aria-label="E-mail para liberar"><button class="btn p" id="addMail">Liberar acesso</button></div>`:'<p class="muted">Só a dona pode liberar ou tirar acessos.</p>'}
@@ -397,19 +417,19 @@ document.addEventListener('click',async e=>{
 /* ================= login e dados ================= */
 let unsubs=[];
 function sair(){unsubs.forEach(u=>u());unsubs=[];signOut(auth)}
-function telaLogin(msg){S.on=false;$('#tabs').style.display='none';$('#v').innerHTML=hero('Controle Santa Jantinha','Entre com a sua conta Google para usar.')+`<div class="wrap"><div class="row" style="margin-top:16px"><button class="btn p" id="login">Entrar com Google</button></div>${msg?`<p class="note">${msg}</p>`:''}</div>`;
+function telaLogin(msg){S.on=false;$('#tabs').style.display='none';$('#atu').style.display='none';$('#v').innerHTML=hero('Controle Santa Jantinha','Entre com a sua conta Google para usar.')+`<div class="wrap"><div class="row" style="margin-top:16px"><button class="btn p" id="login">Entrar com Google</button></div>${msg?`<p class="note">${msg}</p>`:''}</div>`;
   $('#login').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){if(e.code==='auth/popup-blocked')toast('O navegador bloqueou a janela de login. Permita janelas pop-up para este site e tente de novo.');else if(e.code==='auth/operation-not-supported-in-this-environment')signInWithRedirect(auth,new GoogleAuthProvider());else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('Não foi possível entrar. Tente de novo.')}};$('#sync').textContent='Desconectada'}
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let timer,rt=0;
-function rerender(){if(!S.on)return;cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{const a=document.activeElement;if(a&&(a.id==='novoEmail'||a.id==='cfgCmv'||a.id==='cfgMk'))return;if(view==='produtos'&&a&&a.id==='q'){$('#lst').innerHTML=listaProd();return}render()})}
+function rerender(){if(!S.on)return;cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{const a=document.activeElement;if(a&&(a.id==='novoEmail'||a.id==='ideiaTxt'||a.id==='cfgCmv'||a.id==='cfgMk'))return;if(view==='produtos'&&a&&a.id==='q'){$('#lst').innerHTML=listaProd();return}render()})}
 renderTabs();
 onAuthStateChanged(auth,async u=>{
   unsubs.forEach(x=>x());unsubs=[];S.ready=false;
   if(!u){telaLogin();return}
   S.email=(u.email||'').toLowerCase();S.nome=u.displayName||'';S.dona=(await sha(S.email))===DONA_HASH;
-  $('#tabs').style.display='';$('#sync').textContent='Conectando…';S.on=true;route();
+  $('#tabs').style.display='';$('#atu').style.display='';$('#sync').textContent='Conectando…';S.on=true;route();
   clearTimeout(timer);timer=setTimeout(()=>{$('#sync').textContent='Sem conexão'},10000);
-  const negado=()=>{clearTimeout(timer);unsubs.forEach(x=>x());unsubs=[];telaLogin(`O e-mail ${esc(S.email)} ainda não tem acesso. Peça para a dona liberar em Ajustes › Equipe e depois entre de novo.`)};
+  const negado=()=>{clearTimeout(timer);unsubs.forEach(x=>x());unsubs=[];telaLogin(`O e-mail ${esc(S.email)} ainda não tem acesso. Peça para a dona liberar em Configurações › Equipe e depois entre de novo.`)};
   const fail=e=>{if(e&&e.code==='permission-denied')negado();else $('#sync').textContent='Sem conexão'};
   let pend=new Set(['produtos','receitas']);
   const done=(k,s)=>{pend.delete(k);if(!pend.size&&!S.ready){S.ready=true}if(!s.metadata.fromCache){clearTimeout(timer);$('#sync').textContent=s.metadata.hasPendingWrites?'Salvando…':'Salvo na nuvem'}};
@@ -423,6 +443,7 @@ onAuthStateChanged(auth,async u=>{
   sub(collection(fs,'contas'),s=>S.contas=toMap(s),'contas');
   Object.keys(CADS).forEach(c=>sub(collection(fs,c),s=>S.cad[c]=toMap(s),c));
   sub(doc(fs,'cfg/geral'),s=>{if(s.exists())S.cfg={...S.cfg,...s.data()}},'cfg');
+  sub(query(collection(fs,'ideias'),orderBy('t','desc'),limit(200)),s=>S.ideias=s.docs.map(d=>({...d.data(),id:d.id})),'ideias');
   sub(doc(fs,'cfg/acesso'),s=>{S.acesso=s.exists()?(s.data().emails||[]):[]},'acesso');
 });
 
@@ -432,13 +453,25 @@ $('#inst').onclick=async()=>{if(!instEv)return;instEv.prompt();await instEv.user
 addEventListener('appinstalled',()=>{$('#inst').classList.remove('show');toast('Instalado! Procure o ícone “Santa Jantinha” no computador.')});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-/* ================= atualizar versão ================= */
-const VERSAO=__VER__;
-const btAtu=$('#atu');
-btAtu.onclick=async()=>{btAtu.disabled=true;btAtu.textContent='Atualizando…';
+/* ================= atualizar versão e configurações ================= */
+const VERSAO=__VER__;let temNova=false;
+const btCfg=$('#atu');
+function marcaCfg(){btCfg.classList.toggle('on',view==='ajustes');btCfg.querySelector('.dot').hidden=!temNova;btCfg.title=temNova?'Configurações (tem versão nova do app)':'Configurações'}
+addEventListener('hashchange',()=>setTimeout(marcaCfg));marcaCfg();
+async function atualizar(b){if(b){b.disabled=true;b.textContent='Atualizando…'}
   try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(e){}
   try{await Promise.all(['./','index.html','app.js','config.js'].map(u=>fetch(u,{cache:'reload'})))}catch(e){}
-  location.reload()};
+  location.reload()}
 async function checaVersao(){try{const r=await fetch('versao.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
-  if(j.v&&j.v!==VERSAO){btAtu.classList.add('novo');btAtu.innerHTML='<span class="nv">Nova versão: </span>Atualizar'}}catch(e){}}
+  const n=!!(j.v&&j.v!==VERSAO);if(n!==temNova){temNova=n;marcaCfg();if(view==='ajustes')rerender()}}catch(e){}}
 checaVersao();setInterval(checaVersao,3*60*1000);addEventListener('focus',checaVersao);
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.id==='btAtualizar')atualizar(t);
+  else if(t.dataset.tema){localStorage.setItem('sj-tema',t.dataset.tema);aplicaAparencia();render()}
+  else if(t.dataset.cor){localStorage.setItem('sj-'+t.dataset.cor,t.dataset.v);aplicaAparencia();render()}
+  else if(t.id==='apPadrao'){['sj-tema','sj-fundo','sj-dest'].forEach(k=>localStorage.removeItem(k));aplicaAparencia();render()}
+  else if(t.id==='addIdeia'){const x=$('#ideiaTxt'),v=x.value.trim();if(!v){x.focus();toast('Escreva a ideia.');return}const k=newId('ideias');const bt=batch();bSet(bt,'ideias/'+k,{id:k,texto:v,t:Date.now(),dia:hoje(),por:S.email,porNome:S.nome,feita:false});x.value='';x.blur();commit(bt,'Ideia salva.')}
+  else if(t.dataset.ideiaok){const i=(S.ideias||[]).find(z=>z.id===t.dataset.ideiaok);if(!i)return;const bt=batch();bSet(bt,'ideias/'+i.id,{...i,feita:!i.feita});commit(bt,i.feita?'Ideia reaberta.':'Ideia marcada como feita.')}
+  else if(t.dataset.ideiadel){const id=t.dataset.ideiadel;confirmBtn(t,()=>{const bt=batch();bt.delete(ref('ideias/'+id));commit(bt,'Ideia apagada.')})}
+});
+document.addEventListener('change',e=>{const k=e.target.dataset?.corlivre;if(k){localStorage.setItem('sj-'+k,e.target.value);aplicaAparencia();render()}});

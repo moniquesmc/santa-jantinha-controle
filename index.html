@@ -10,9 +10,9 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#f5f5f3,#141414);--ink:light-dark(#1f1f1f,#ececec);--soft:light-dark(#6a6a6a,#a3a3a3);
+--bg:light-dark(var(--bgl,#f5f5f3),#141414);--ink:light-dark(#1f1f1f,#ececec);--soft:light-dark(#6a6a6a,#a3a3a3);
 --side:light-dark(#ffffff,#1b1b1b);--card:light-dark(#ffffff,#1e1e1e);--line:light-dark(#e2e2df,#2f2f2f);
---acc:light-dark(#2b2b2b,#e6e6e6);--acct:light-dark(#fff,#141414);
+--acc:light-dark(var(--accl,#2b2b2b),#e6e6e6);--acct:light-dark(#fff,#141414);
 --ok:light-dark(#2f6b3a,#7fbf8a);--warn:light-dark(#8a5a00,#e0b060);--bad:light-dark(#a8291f,#f08a80);
 --tag:light-dark(#efeee9,#2a2a2a);--field:light-dark(#fff,#1a1a1a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -28,9 +28,14 @@ header .wrap{display:flex;align-items:center;gap:12px;padding-top:12px;padding-b
 header small{display:block;color:var(--soft);font-size:13px}
 #sync{margin-left:auto;font-size:12px;color:var(--soft);border:1px solid var(--line);padding:3px 10px;border-radius:99px;white-space:nowrap}
 #inst{display:none}
-#atu{position:fixed;top:10px;right:12px;z-index:12}
-@media(max-width:899px){header .wrap{padding-right:110px}#atu .nv{display:none}}
-#atu.novo{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#atu{position:fixed;top:12px;right:12px;z-index:12;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;position:fixed}
+#atu .dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:var(--bad);border:2px solid var(--side)}
+#atu.on{background:var(--tag)}
+@media(max-width:899px){header .wrap{padding-right:64px}#atu .nv{display:none}#atu{width:42px;height:42px;padding:0}}
+.cores{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:center}
+.cor{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);cursor:pointer;padding:0}
+.cor.on{outline:3px solid var(--ink);outline-offset:2px}
+.cores input[type=color]{width:44px;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:2px}
 .hero{padding:22px 0 6px}
 .hero h1{font-size:clamp(24px,3.4vw,30px);font-weight:700;letter-spacing:-.01em;line-height:1.15;margin:0 0 4px}
 .hero p{margin:0;color:var(--soft);max-width:70ch}
@@ -127,7 +132,7 @@ a{color:inherit}
 <body>
 <header><div class="wrap"><div><p class="brand">Santa Jantinha</p><small>Controle de cozinha</small></div><span id="sync">Carregando…</span></div></header>
 <button class="btn" id="inst" type="button">Instalar no computador</button>
-<button class="btn s" id="atu" type="button" title="Carregar a versão mais nova do app">Atualizar</button>
+<a class="btn s" id="atu" href="#ajustes" title="Configurações" aria-label="Configurações"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span class="nv">Configurações</span><i class="dot" hidden></i></a>
 <div id="v">
 <div class="hero"><div class="wrap"><h1>Carregando…</h1><p>Só um instante.</p></div></div>
 </div>
