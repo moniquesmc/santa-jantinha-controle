@@ -33,7 +33,7 @@ const CADS={
   entregas:{t:'Formas de entrega',s:'forma de entrega',f:[['nome','Nome'],['taxa','Taxa cobrada do cliente (R$)','n']]},
   tiposvenda:{t:'Tipos de venda',s:'tipo de venda',f:[['nome','Nome']]},
   categorias:{t:'Categorias de produto',s:'categoria',f:[['nome','Nome'],['tipo','Usada em','tipoprod']]},
-  tiposdespesa:{t:'Tipos de despesa',s:'tipo de despesa',f:[['nome','Nome']]}
+  tiposdespesa:{t:'Tipos de despesa',s:'tipo de despesa',f:[['nome','Nome'],['grupo','Grupo na DRE','dre']]}
 };
 const adm=()=>S.dona||S.nivel==='total';
 const NIVEIS={total:['Total','Vê e mexe em tudo, inclusive custos, financeiro, relatórios e equipe.'],func:['Funcionário','Faz pedidos, produção, perdas, contagem e cadastra clientes. Não vê custos, financeiro, compras, relatórios nem equipe.']};
@@ -236,7 +236,7 @@ function vFinanceiro(){const ct=filtro.ctipo,rc=ct==='receber';const all=Object.
   ${!rc&&totCat?`<h2>Gastos deste mês por tipo</h2><p class="muted" style="margin-top:-4px">Pagos e a pagar com vencimento neste mês. Total: <b>${brl(totCat)}</b></p>${Object.entries(porCat).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<div class="hb"><span>${esc(n)}</span><div class="bar"><i style="width:${v/totCat*100}%"></i></div><b>${brl(v)}</b></div>`).join('')}`:''}</div>`}
 
 /* ---- cadastros ---- */
-function vCadastros(){return hero('Cadastros','Tudo o que aparece nas listas do app é cadastrado aqui: clientes, fornecedores, formas de pagamento e de entrega, tipos de venda, categorias de produto e tipos de despesa.')+`<div class="wrap">${Object.entries(CADS).map(([k,c])=>`<h2>${c.t}</h2><div class="list">${lista(S.cad[k]).map(x=>`<button class="card" ${adm()||k==='clientes'?`data-cad="${k}" data-id="${esc(x.id)}"`:'type="button" style="cursor:default"'}><div class="t"><strong>${esc(x.nome)}</strong>${x.taxa!=null&&x.taxa!==''?`<span class="muted">${k==='pagamentos'?nf(x.taxa,2)+'%':brl(x.taxa)}</span>`:''}</div>${(()=>{const t=[x.razao,x.tel,k==='clientes'?endCli(x):'',x.doc,k==='categorias'?TIPOP[x.tipo]:''].filter(Boolean).join(' · ');return t?`<small class="muted">${esc(t)}</small>`:''})()}</button>`).join('')||'<div class="empty">Nenhum cadastro.</div>'}</div>${adm()||k==='clientes'?`<div class="row" style="margin-top:8px"><button class="btn s" data-cad="${k}">+ Adicionar</button></div>`:''}`).join('')}</div>`}
+function vCadastros(){return hero('Cadastros','Tudo o que aparece nas listas do app é cadastrado aqui: clientes, fornecedores, formas de pagamento e de entrega, tipos de venda, categorias de produto e tipos de despesa.')+`<div class="wrap">${Object.entries(CADS).map(([k,c])=>`<h2>${c.t}</h2><div class="list">${lista(S.cad[k]).map(x=>`<button class="card" ${adm()||k==='clientes'?`data-cad="${k}" data-id="${esc(x.id)}"`:'type="button" style="cursor:default"'}><div class="t"><strong>${esc(x.nome)}</strong>${x.taxa!=null&&x.taxa!==''?`<span class="muted">${k==='pagamentos'?nf(x.taxa,2)+'%':brl(x.taxa)}</span>`:''}</div>${(()=>{const t=[x.razao,x.tel,k==='clientes'?endCli(x):'',x.doc,k==='categorias'?TIPOP[x.tipo]:'',k==='tiposdespesa'?'DRE: '+DRE_G[grupoDe(x.nome)].split(' (')[0]:''].filter(Boolean).join(' · ');return t?`<small class="muted">${esc(t)}</small>`:''})()}</button>`).join('')||'<div class="empty">Nenhum cadastro.</div>'}</div>${adm()||k==='clientes'?`<div class="row" style="margin-top:8px"><button class="btn s" data-cad="${k}">+ Adicionar</button></div>`:''}`).join('')}</div>`}
 
 /* ---- ajustes ---- */
 const FUNDOS=[['#f5f5f3','Cinza claro (padrão)'],['#faf4e8','Creme (da logo)'],['#ffffff','Branco'],['#f6f1e7','Bege'],['#eef3f8','Azul claro'],['#eef5ee','Verde claro'],['#f8eeee','Rosa claro']];
@@ -273,6 +273,7 @@ const DUV=[
   ['Como fecho o caixa no fim do dia?','Na aba <a href="#caixa">Caixa</a> (ou no Início), toque em "Fechar caixa". Informe o troco que tinha na gaveta no começo do dia e o que foi tirado dela. Depois, para cada forma de pagamento, digite o valor conferido: o dinheiro contado na gaveta, o extrato do Pix e o relatório da maquininha. O app mostra na hora se bateu, sobrou ou faltou. Dá para rever e salvar de novo depois.'],
   ['Como a taxa da maquininha entra nas contas?','Em <a href="#cadastros">Cadastros</a> › Formas de pagamento, informe a taxa (%) de cada uma (ex.: crédito 3,5%). Em cada pedido, o app desconta essa taxa do valor a receber e do lucro. Em Vendas aparecem as taxas do dia e o valor líquido.'],
   ['Como vejo o lucro de verdade?','Em Configurações › <a href="#ajustes/relatorios">Relatórios</a>, escolha "Lucro real". Ele mostra, mês a mês: vendas − taxas da maquininha − custo dos produtos vendidos − perdas − despesas (carvão, gás, aluguel…). As compras de mercadoria não entram como despesa, porque já estão no custo dos produtos. As perdas usam o custo atual dos produtos (estimativa).'],
+  ['O que é a DRE e como categorizo as despesas?','A DRE mostra o resultado do mês em linhas: receita, descontos, taxas, impostos, custo dos produtos, perdas e cada grupo de despesa, até o lucro ou prejuízo. Cada tipo de despesa (em <a href="#cadastros">Cadastros</a> › Tipos de despesa) tem um "Grupo na DRE": ocupação, pessoal, operacionais, administrativas, marketing, financeiras, impostos ou outras. Ao lançar uma despesa em Financeiro, escolha o tipo, e ela cai no grupo certo. Veja em Configurações › Relatórios › DRE.'],
   ['Como funciona a validade e o lote?','Na compra, cada item tem Lote e Validade (opcionais). Na ordem de produção tem a Validade, e o lote é o número da OP. Se você colocar no produto quantos dias ele dura, a validade já vem sugerida. O app considera que o mais antigo é usado primeiro e avisa no Início o que vence em até 3 dias.'],
   ['Como funciona o cardápio digital?','Em a aba <a href="#cardapio">Cardápio</a> você copia o link para mandar aos clientes e preenche WhatsApp, endereço e horário. Os preços vêm do cadastro dos produtos. O que acabou no estoque some sozinho do cardápio. Para um produto que não controla estoque, desmarque "Esconder do cardápio quando acabar no estoque" no produto. O cliente monta o pedido e envia pelo WhatsApp.'],
   ['E se a produção não bater certinho com a ficha (sobrou ou faltou)?','Na ordem de produção aparece cada insumo com o que a ficha prevê. Se usou mais ou menos (por exemplo, com 1 kg de frango fez 10 espetinhos e sobraram 118 g), troque pelo total usado de verdade, 0,882 kg: só isso sai do estoque, a sobra continua lá e o custo unitário é calculado com o real. Para acompanhar as diferenças, use o relatório "Produção: previsto x real".'],
@@ -304,7 +305,7 @@ const REL={
  vdia:['Vendas por dia','pedidos'],vprod:['Vendas por produto','pedidos'],vcli:['Vendas por cliente','pedidos'],vbai:['Vendas por bairro e cidade','pedidos'],
  vhora:['Vendas por horário','pedidos'],vpag:['Vendas por forma de pagamento','pedidos'],vtip:['Vendas por tipo de venda e entrega','pedidos'],vlista:['Lista de pedidos','pedidos'],
  cforn:['Compras por fornecedor','compras'],dtipo:['Despesas e compras por tipo','contas'],contas:['Contas a pagar e a receber','contas'],
- lucro:['Lucro real (vendas − custos − despesas)','lucro'],varop:['Produção: previsto x real','movs'],estoque:['Estoque atual (hoje)',''],clientes:['Clientes cadastrados','']};
+ dre:['DRE – resultado do mês','dre'],lucro:['Lucro real (vendas − custos − despesas)','lucro'],varop:['Produção: previsto x real','movs'],estoque:['Estoque atual (hoje)',''],clientes:['Clientes cadastrados','']};
 let relSt={tipo:'vdia',de:hoje().slice(0,8)+'01',ate:hoje(),res:null,load:false};
 const periodo=k=>{const h=hoje();if(k==='mes')return [h.slice(0,8)+'01',h];if(k==='mesp'){const a=addMes(h.slice(0,8)+'01',-1);return [a,isoDia(new Date(+h.slice(0,4),+h.slice(5,7)-1,0))]}if(k==='30')return [isoDia(new Date(Date.now()-29*864e5)),h];if(k==='ano')return [h.slice(0,4)+'-01-01',h]};
 async function busca(col,campo){const q=query(collection(fs,col),where(campo,'>=',relSt.de),where(campo,'<=',relSt.ate));return (await getDocs(q)).docs.map(d=>({...d.data(),id:d.id}))}
@@ -330,6 +331,23 @@ async function geraRel(){const t=relSt.tipo;let cols=[],rows=[],tot=null;
       cols=['Tipo','Lançamentos','Total (R$)','Já pago (R$)','Falta pagar (R$)'];rows=[...m].map(([k,o])=>[k,o.n,o.v,o.p||0,o.v-(o.p||0)]).sort((a,b)=>b[2]-a[2])}
     else{cols=['Vencimento','Tipo','Descrição','Categoria','Fornecedor / cliente','Forma de pagamento','Valor (R$)','Situação','Pago em'];
       rows=cs.sort((a,b)=>a.venc.localeCompare(b.venc)).map(c=>{const rc=tipoC(c)==='receber';return [brDia(c.venc),rc?'A receber':'A pagar',c.desc,rc?'':catConta(c),rc?cadNome('clientes',c.cliente):cadNome('fornecedores',c.fornecedor),c.forma||'',num(c.valor),c.pago?(rc?'Recebida':'Paga'):(c.venc<hoje()?'Vencida':'Em aberto'),c.pago?brDia(c.pagoEm):'']})}}
+  if(t==='dre'){const ps=(await busca('pedidos','data')).filter(p=>p.status!=='cancelado');const cs=(await busca('contas','venc')).filter(c=>tipoC(c)==='pagar'&&!c.compra);
+    const ini=new Date(relSt.de+'T00:00:00').getTime(),fim=new Date(relSt.ate+'T23:59:59').getTime();
+    const pe=(await getDocs(query(collection(fs,'movs'),where('t','>=',ini),where('t','<=',fim)))).docs.map(d=>d.data()).filter(m=>m.tipo==='perda');
+    const M=new Map,g=k=>{if(!M.has(k))M.set(k,{bruta:0,desc:0,tx:0,cmv:0,pe:0,gr:{}});return M.get(k)};
+    ps.forEach(p=>{const o=g(p.data.slice(0,7));o.bruta+=num(p.subtotal)+num(p.taxaEntrega);o.desc+=num(p.desconto);o.tx+=num(p.taxaPagamento);o.cmv+=num(p.custo)});
+    pe.forEach(m=>{const o=g(isoDia(new Date(m.t)).slice(0,7));Object.entries(m.ch||{}).forEach(([k,c])=>{if(num(c.d)<0)o.pe+=-num(c.d)*custo(P(k))})});
+    cs.forEach(c=>{const o=g(String(c.venc).slice(0,7)),gr=grupoDe(c.cat);o.gr[gr]=(o.gr[gr]||0)+(c.pago&&c.valorPago!=null?num(c.valorPago):num(c.valor))});
+    const ms=[...M.keys()].sort(),os=ms.map(k=>M.get(k));
+    const L=[];const lin=(nome,f)=>{const v=os.map(f);L.push([nome,...v,v.reduce((a,b)=>a+b,0)])};
+    const liq=o=>o.bruta-o.desc-o.tx-(o.gr.imp||0),lb=o=>liq(o)-o.cmv-o.pe,desp=o=>Object.entries(o.gr).filter(([k])=>k!=='imp').reduce((a,[,v])=>a+v,0);
+    lin('Receita bruta de vendas',o=>o.bruta);lin('(−) Descontos dados',o=>-o.desc);lin('(−) Taxas da maquininha',o=>-o.tx);lin('(−) '+DRE_G.imp,o=>-(o.gr.imp||0));
+    lin('= Receita líquida',liq);lin('(−) Custo dos produtos vendidos (CMV)',o=>-o.cmv);lin('(−) Perdas de estoque (estimativa)',o=>-o.pe);lin('= Lucro bruto',lb);
+    Object.keys(DRE_G).filter(k=>k!=='imp'&&os.some(o=>o.gr[k])).forEach(k=>lin('(−) '+DRE_G[k],o=>-(o.gr[k]||0)));
+    lin('= Total de despesas',o=>-desp(o));lin('= RESULTADO DO MÊS (lucro ou prejuízo)',o=>lb(o)-desp(o));
+    const rb=os.reduce((a,o)=>a+o.bruta,0);
+    cols=['Linha da DRE',...ms.map(k=>k.slice(5)+'/'+k.slice(0,4)+' (R$)'),'Total (R$)','% da receita'];
+    rows=os.length?L.map(r=>[...r,rb?nf(r.at(-1)/rb*100,1)+'%':'—']):[]}
   if(t==='lucro'){const ps=(await busca('pedidos','data')).filter(p=>p.status!=='cancelado');const cs=(await busca('contas','venc')).filter(c=>tipoC(c)==='pagar'&&!c.compra);
     const ini=new Date(relSt.de+'T00:00:00').getTime(),fim=new Date(relSt.ate+'T23:59:59').getTime();
     const pe=(await getDocs(query(collection(fs,'movs'),where('t','>=',ini),where('t','<=',fim)))).docs.map(d=>d.data()).filter(m=>m.tipo==='perda');
@@ -348,7 +366,7 @@ async function geraRel(){const t=relSt.tipo;let cols=[],rows=[],tot=null;
     rows=lista(S.prod).filter(p=>p.tipo!=='kit').map(p=>[p.nome,TIPOP[p.tipo],p.cat||'',p.un,num(p.estoque),num(p.min),custo(p),num(p.estoque)*custo(p),baixo(p)?'Baixo':'OK'])}
   if(t==='clientes'){cols=['Nome','Telefone','CEP','Rua','Número','Complemento','Bairro','Cidade','UF'];rows=lista(S.cad.clientes).map(c=>[c.nome,c.tel||'',c.cep||'',c.rua||c.end||'',c.num||'',c.comp||'',c.bairro||'',c.cidade||'',c.uf||''])}
   const money=cols.map(c=>/\(R\$\)/.test(c));const qty=cols.map(c=>/^(Pedidos|Quantidade|Compras|Lançamentos|Estoque|Mínimo)$/.test(c));
-  if(rows.length&&money.some(Boolean))tot=cols.map((c,i)=>i===0?'Total':money[i]&&!/médio|unitário/i.test(c)?rows.reduce((a,r)=>a+num(r[i]),0):qty[i]&&!/Estoque|Mínimo/.test(c)?rows.reduce((a,r)=>a+num(r[i]),0):'');
+  if(rows.length&&money.some(Boolean)&&t!=='dre')tot=cols.map((c,i)=>i===0?'Total':money[i]&&!/médio|unitário/i.test(c)?rows.reduce((a,r)=>a+num(r[i]),0):qty[i]&&!/Estoque|Mínimo/.test(c)?rows.reduce((a,r)=>a+num(r[i]),0):'');
   return {cols,rows,tot,money}}
 const celula=(v,m)=>typeof v==='number'?(m?brl(v):nf(v,2)):esc(v);
 function vRelatorios(){const R=relSt,res=R.res,semPer=!REL[R.tipo][1];
@@ -356,7 +374,7 @@ function vRelatorios(){const R=relSt,res=R.res,semPer=!REL[R.tipo][1];
   ${semPer?'<p class="help" style="margin-top:10px">Este relatório mostra a situação de hoje, sem período.</p>':`<div class="f2" style="margin-top:12px"><label>De<input type="date" id="relDe" value="${R.de}"></label><label>Até<input type="date" id="relAte" value="${R.ate}"></label></div>
   <div class="row" style="margin-top:10px">${[['mes','Este mês'],['mesp','Mês passado'],['30','Últimos 30 dias'],['ano','Este ano']].map(([k,n])=>`<button type="button" class="btn s" data-per="${k}">${n}</button>`).join('')}</div>`}
   <div class="row" style="margin-top:14px"><button class="btn p" id="relGo">${R.load?'Gerando…':'Ver relatório'}</button>${res&&res.rows.length?'<button class="btn" id="relCsv">Baixar planilha</button>':''}</div></div>
-  ${res?(res.rows.length?`<div class="tbl"><table><thead><tr>${res.cols.map((c,i)=>`<th class="${i?'n':''}">${esc(c)}</th>`).join('')}</tr></thead><tbody>${res.rows.slice(0,300).map(r=>`<tr>${r.map((v,i)=>`<td class="${typeof v==='number'?'n':''}">${celula(v,res.money[i])}</td>`).join('')}</tr>`).join('')}</tbody>${res.tot?`<tfoot><tr>${res.tot.map((v,i)=>`<td class="${i?'n':''}">${v===''?'':celula(v,res.money[i])}</td>`).join('')}</tr></tfoot>`:''}</table></div>${res.rows.length>300?`<p class="help">Mostrando 300 de ${res.rows.length} linhas. A planilha tem todas.</p>`:''}`:'<div class="empty">Nada encontrado neste período.</div>'):''}
+  ${res?(res.rows.length?`<div class="tbl"><table><thead><tr>${res.cols.map((c,i)=>`<th class="${i?'n':''}">${esc(c)}</th>`).join('')}</tr></thead><tbody>${res.rows.slice(0,300).map(r=>`<tr class="${/^=/.test(String(r[0]))?'sb':''}">${r.map((v,i)=>`<td class="${typeof v==='number'?'n':''}">${celula(v,res.money[i])}</td>`).join('')}</tr>`).join('')}</tbody>${res.tot?`<tfoot><tr>${res.tot.map((v,i)=>`<td class="${i?'n':''}">${v===''?'':celula(v,res.money[i])}</td>`).join('')}</tr></tfoot>`:''}</table></div>${res.rows.length>300?`<p class="help">Mostrando 300 de ${res.rows.length} linhas. A planilha tem todas.</p>`:''}`:'<div class="empty">Nada encontrado neste período.</div>'):''}
   <p class="help">A planilha abre no Excel ou no Google Planilhas.</p>`}
 function baixaCsv(){const {cols,rows,tot}=relSt.res;const cel=v=>{if(typeof v==='number')return String(Math.round(v*100)/100).replace('.',',');const t=String(v??'');return /[;"\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
   const linhas=[cols,...rows,...(tot?[tot]:[])].map(r=>r.map(cel).join(';')).join('\r\n');
@@ -599,6 +617,9 @@ function verCompra(id){const c=S.compras.find(x=>x.id===id);if(!c)return;const c
     f.querySelector('#delC').addEventListener('click',e=>{if(cs.some(x=>x.pago)){toast('Há parcela paga. Desfaça o pagamento antes.');return}confirmBtn(e.target,()=>{const m=S.movs.find(x=>x.id===c.mov);const ch={};(c.itens||[]).forEach(i=>add(ch,i.r,i.q));const bt=batch();bStock(bt,m?.ch||ch,-1,true);(c.contas||[]).forEach(k=>bt.delete(ref('contas/'+k)));bt.delete(ref('compras/'+c.id));if(c.mov)bt.delete(ref('movs/'+c.mov));commit(bt,'Compra excluída.');dlg.close()})})})}
 
 /* ---- conta avulsa ---- */
+const DRE_G={imp:'Impostos sobre vendas (Simples/DAS)',pessoal:'Pessoal (salários, encargos, diárias)',ocup:'Ocupação (aluguel, energia, água)',oper:'Operacionais (carvão, gás, limpeza, manutenção)',adm:'Administrativas (internet, telefone, contador, sistemas)',mkt:'Marketing e propaganda',fin:'Financeiras (juros, tarifas do banco)',outras:'Outras despesas'};
+const DRE_PAD={'Carvão':'oper','Gás':'oper','Aluguel':'ocup','Energia':'ocup','Água':'ocup','Internet e telefone':'adm','Funcionários':'pessoal','Manutenção':'oper','Limpeza':'oper','Impostos e taxas':'imp','Propaganda':'mkt'};
+const grupoDe=nome=>{const t=lista(S.cad.tiposdespesa).find(x=>x.nome===nome);return (t&&DRE_G[t.grupo]&&t.grupo)||DRE_PAD[nome]||'outras'};
 const CATD=['Carvão','Gás','Aluguel','Energia','Água','Internet e telefone','Funcionários','Manutenção','Limpeza','Impostos e taxas','Propaganda','Outros'];
 const catConta=c=>c.cat||(c.compra?'Compras de mercadoria':tipoC(c)==='pagar'?'Outros':'');
 function editConta(id){const c=id?{...S.contas[id]}:{tipo:filtro.ctipo,desc:'',cat:'',fornecedor:'',cliente:'',valor:'',venc:hoje()};let tp=tipoC(c);
@@ -695,6 +716,7 @@ const endCli=x=>[[x.rua,x.num].filter(Boolean).join(', ')+(x.comp?' – '+x.comp
 function editCad(c,id){const def=CADS[c],x=id?{...S.cad[c][id]}:{},rq=k=>(REQ[c]||[]).includes(k)?'required':'';if(x.end&&!x.rua)x.rua=x.end;
   const campo=([k,l,t,w,lst])=>{const v=x[k]!=null?(t==='n'?nf(x[k]):x[k]):'';const sp=w==='s'?'c2':w==='m'?'c3':w==='l'?'c4':'c6';
     if(t==='sel')return `<label class="c6">${l}<select name="${k}" ${rq(k)}>${optsF(v,'Escolha…')}</select><small>Escolha da lista. Se tiver duas maquininhas, cadastre a mesma forma duas vezes com taxas diferentes.</small></label>`;
+    if(t==='dre')return `<label class="c6">${l}<select name="${k}"><option value="">Escolha…</option>${Object.entries(DRE_G).map(([a,b])=>`<option value="${a}" ${a===(v||DRE_PAD[x.nome]||'')?'selected':''}>${b}</option>`).join('')}</select><small>Em que linha da DRE esta despesa aparece.</small></label>`;
     if(t==='tipoprod')return `<label class="c6">${l}<select name="${k}" ${rq(k)}><option value="">Escolha…</option>${Object.entries(TIPOP).map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')}</select></label>`;
     if(t==='uf')return `<label class="${sp}">${l}<select name="${k}"><option value="">—</option>${UFS.map(u=>`<option ${u===v?'selected':''}>${u}</option>`).join('')}</select></label>`;
     const ph={tel:'(00) 00000-0000',cep:'00000-000',doc:'Só números'}[t]||'';
