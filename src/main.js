@@ -149,10 +149,11 @@ function vVendas(){const d=filtro.dia;const ps=S.pedidos.filter(p=>p.data===d);c
 const TIPOM={compra:'Compra',venda:'Venda',producao:'Produção',perda:'Perda',contagem:'Contagem',cancel:'Cancelamento'};
 function cardOP(m,grande){const ch=m.ch||{};const sai=Object.entries(ch).filter(([,c])=>c.d<0),ent=Object.entries(ch).filter(([,c])=>c.d>0);
   const cu=k=>m.cu&&m.cu[k]!=null?num(m.cu[k]):custo(P(k));const qEnt=ent.reduce((a,[,c])=>a+c.d,0);
-  const linha=([k,c],sg)=>`<div class="l"><span>${esc(P(k)?.nome||'(produto apagado)')}${adm()&&sg<0?`<small class="muted"> · ${brl(cu(k)*Math.abs(c.d))}</small>`:''}</span><b class="${sg<0?'':'ok'}">${sg<0?'−':'+'} ${fmtQ(Math.abs(c.d),P(k)?.un||'')}</b></div>`;
+  const vd=k=>{if(!m.prev||m.prev[k]==null)return '';const d=Math.abs((ch[k]?.d)||0)-num(m.prev[k]);if(Math.abs(d)<1e-9)return '';return `<small class="${d>0?'bad':'ok'}"> (${d>0?'+':'−'}${fmtQ(Math.abs(d),P(k)?.un||'')} vs ficha)</small>`};
+  const linha=([k,c],sg)=>`<div class="l"><span>${esc(P(k)?.nome||'(produto apagado)')}${adm()&&sg<0?`<small class="muted"> · ${brl(cu(k)*Math.abs(c.d))}</small>`:''}</span><b class="${sg<0?'':'ok'}">${sg<0?'−':'+'} ${fmtQ(Math.abs(c.d),P(k)?.un||'')}${sg<0?vd(k):''}</b></div>`;
   return `<div class="card op ${grande?'big':''}"><div class="t"><strong>${m.opNum?`OP nº ${m.opNum} · `:''}${esc(ent.map(([k])=>P(k)?.nome||'').join(', ')||'Produção')}</strong>${adm()&&!grande?`<button class="btn s x" data-undo="${esc(m.id)}">Desfazer</button>`:''}</div>
   <small class="muted">${esc(m.dia)}${m.porNome?' · por '+esc(m.porNome):''}${m.obs?' · '+esc(m.obs):''}</small>
-  <div class="opcols"><div><div class="opt">Saiu do estoque</div>${sai.map(x=>linha(x,-1)).join('')||'<p class="help">Nada</p>'}</div><div><div class="opt">Entrou no estoque</div>${ent.map(x=>linha(x,1)).join('')}${adm()&&m.custo?`<div class="l" style="margin-top:6px"><span>Custo total da produção</span><b>${brl(m.custo)}</b></div><div class="l"><span>Custo unitário</span><b>${brl(qEnt?m.custo/qEnt:0)} / ${esc(P(ent[0]?.[0])?.un||'un')}</b></div>`:''}</div></div></div>`}
+  <div class="opcols"><div><div class="opt">Saiu do estoque</div>${sai.map(x=>linha(x,-1)).join('')||'<p class="help">Nada</p>'}</div><div><div class="opt">Entrou no estoque</div>${ent.map(x=>linha(x,1)).join('')}${adm()&&m.custo?`<div class="l" style="margin-top:6px"><span>Custo total da produção</span><b>${brl(m.custo)}</b></div><div class="l"><span>Custo unitário</span><b>${brl(qEnt?m.custo/qEnt:0)} / ${esc(P(ent[0]?.[0])?.un||'un')}</b></div>${m.custoFicha!=null&&Math.abs(m.custoFicha-m.custo)>.005?`<div class="l"><span>Pela ficha seria</span><b class="${m.custo>m.custoFicha?'bad':'ok'}">${brl(qEnt?m.custoFicha/qEnt:0)} / ${esc(P(ent[0]?.[0])?.un||'un')}</b></div>`:''}`:''}</div></div></div>`}
 function vProducao(){const ops=S.movs.filter(m=>m.tipo==='producao'),outros=S.movs.filter(m=>m.tipo!=='producao');
   return hero('Estoque e produção','Produza (ordem de produção), registre perdas e faça a contagem do estoque.')+`<div class="wrap">
   <div class="seg"><button data-act="op">Nova ordem de produção</button><button data-act="perda">Perda ou estrago</button><button data-act="contagem">Contagem do estoque</button></div>
@@ -219,6 +220,7 @@ const DUV=[
   ['O que significa "estimativa"?','É uma marca para valores que ainda não são os reais. Marque a caixa "Valores estimados" quando estiver chutando um preço ou quantidade, e desmarque quando tiver o valor certo.']]],
  ['Estoque e produção',[
   ['Como funciona a ordem de produção?','Em <a href="#producao">Estoque e produção</a>, toque em "Ordem de produção", escolha o produto e quanto vai produzir. O app tira os insumos do estoque, conforme a ficha técnica, e soma no estoque do produto acabado.'],
+  ['E se a produção não bater certinho com a ficha (sobrou ou faltou)?','Na ordem de produção aparece cada insumo com o que a ficha prevê. Se usou mais ou menos (por exemplo, com 1 kg de frango fez 10 espetinhos e sobraram 118 g), troque pelo que foi usado de verdade: só isso sai do estoque, a sobra continua lá e o custo unitário é calculado com o real. Para acompanhar as diferenças, use o relatório "Produção: previsto x real".'],
   ['Como registro uma perda?','Em Estoque e produção, toque em "Perda ou estrago", escolha o item e a quantidade. Sai do estoque e fica registrado.'],
   ['Como faço a contagem do estoque?','Em Estoque e produção, toque em "Contagem do estoque" e digite o que tem de verdade em cada item. O app ajusta o estoque para esses números.'],
   ['Lancei algo errado. E agora?','Nos últimos movimentos, use o botão "Desfazer" na produção, na perda ou na contagem. Pedidos podem ser cancelados, e o estoque volta.'],
@@ -247,7 +249,7 @@ const REL={
  vdia:['Vendas por dia','pedidos'],vprod:['Vendas por produto','pedidos'],vcli:['Vendas por cliente','pedidos'],vbai:['Vendas por bairro e cidade','pedidos'],
  vpag:['Vendas por forma de pagamento','pedidos'],vtip:['Vendas por tipo de venda e entrega','pedidos'],vlista:['Lista de pedidos','pedidos'],
  cforn:['Compras por fornecedor','compras'],dtipo:['Despesas e compras por tipo','contas'],contas:['Contas a pagar e a receber','contas'],
- estoque:['Estoque atual (hoje)',''],clientes:['Clientes cadastrados','']};
+ varop:['Produção: previsto x real','movs'],estoque:['Estoque atual (hoje)',''],clientes:['Clientes cadastrados','']};
 let relSt={tipo:'vdia',de:hoje().slice(0,8)+'01',ate:hoje(),res:null,load:false};
 const periodo=k=>{const h=hoje();if(k==='mes')return [h.slice(0,8)+'01',h];if(k==='mesp'){const a=addMes(h.slice(0,8)+'01',-1);return [a,isoDia(new Date(+h.slice(0,4),+h.slice(5,7)-1,0))]}if(k==='30')return [isoDia(new Date(Date.now()-29*864e5)),h];if(k==='ano')return [h.slice(0,4)+'-01-01',h]};
 async function busca(col,campo){const q=query(collection(fs,col),where(campo,'>=',relSt.de),where(campo,'<=',relSt.ate));return (await getDocs(q)).docs.map(d=>({...d.data(),id:d.id}))}
@@ -272,6 +274,11 @@ async function geraRel(){const t=relSt.tipo;let cols=[],rows=[],tot=null;
       cols=['Tipo','Lançamentos','Total (R$)','Já pago (R$)','Falta pagar (R$)'];rows=[...m].map(([k,o])=>[k,o.n,o.v,o.p||0,o.v-(o.p||0)]).sort((a,b)=>b[2]-a[2])}
     else{cols=['Vencimento','Tipo','Descrição','Categoria','Fornecedor / cliente','Forma de pagamento','Valor (R$)','Situação','Pago em'];
       rows=cs.sort((a,b)=>a.venc.localeCompare(b.venc)).map(c=>{const rc=tipoC(c)==='receber';return [brDia(c.venc),rc?'A receber':'A pagar',c.desc,rc?'':catConta(c),rc?cadNome('clientes',c.cliente):cadNome('fornecedores',c.fornecedor),c.forma||'',num(c.valor),c.pago?(rc?'Recebida':'Paga'):(c.venc<hoje()?'Vencida':'Em aberto'),c.pago?brDia(c.pagoEm):'']})}}
+  if(t==='varop'){const ini=new Date(relSt.de+'T00:00:00').getTime(),fim=new Date(relSt.ate+'T23:59:59').getTime();
+    const ms=(await getDocs(query(collection(fs,'movs'),where('t','>=',ini),where('t','<=',fim)))).docs.map(d=>d.data()).filter(m=>m.tipo==='producao'&&m.prev);
+    const g=new Map;ms.forEach(m=>{const pid=m.prod||Object.keys(m.ch||{}).find(k=>m.ch[k].d>0);Object.entries(m.prev).forEach(([k,pv])=>{const key=pid+'|'+k;const o=g.get(key)||{pid,k,n:0,pv:0,re:0,cr:0,cp:0};o.n++;o.pv+=num(pv);o.re+=Math.abs(num(m.ch?.[k]?.d));const c=num(m.cu?.[k]);o.cp+=num(pv)*c;o.cr+=Math.abs(num(m.ch?.[k]?.d))*c;g.set(key,o)})});
+    cols=['Produto','Insumo','OPs','Previsto pela ficha','Usado de verdade','Diferença','Diferença (%)','Diferença em R$ (R$)'];
+    rows=[...g.values()].map(o=>{const un=P(o.k)?.un||'';const d=o.re-o.pv;return [nomeP(o.pid),nomeP(o.k),o.n,fmtQ(o.pv,un),fmtQ(o.re,un),(d>0?'+':d<0?'−':'')+fmtQ(Math.abs(d),un),(o.pv?(d>0?'+':'')+nf(d/o.pv*100,1):'0')+'%',o.cr-o.cp]}).sort((a,b)=>Math.abs(b[7])-Math.abs(a[7]))}
   if(t==='estoque'){cols=['Produto','Tipo','Categoria','Unidade','Estoque','Mínimo','Custo unitário (R$)','Valor em estoque (R$)','Situação'];
     rows=lista(S.prod).filter(p=>p.tipo!=='kit').map(p=>[p.nome,TIPOP[p.tipo],p.cat||'',p.un,num(p.estoque),num(p.min),custo(p),num(p.estoque)*custo(p),baixo(p)?'Baixo':'OK'])}
   if(t==='clientes'){cols=['Nome','Telefone','CEP','Rua','Número','Complemento','Bairro','Cidade','UF'];rows=lista(S.cad.clientes).map(c=>[c.nome,c.tel||'',c.cep||'',c.rua||c.end||'',c.num||'',c.comp||'',c.bairro||'',c.cidade||'',c.uf||''])}
@@ -415,18 +422,33 @@ function editProd(id,tipoNovo){
 }
 
 /* ---- ordem de produção, perda, contagem ---- */
+const peq=u=>u==='kg'?['g',1000]:u==='L'?['ml',1000]:[u,1];
 function openOP(pre){const acs=lista(S.prod).filter(p=>p.tipo==='acabado'&&temRec(p));
   if(!acs.length){toast('Cadastre um produto acabado com ficha técnica primeiro.');return}
+  let real={},ult='';
   openDlg('Ordem de produção',`<label>Produto acabado<select name="r">${opts(acs,pre||acs[0].id)}</select></label>
-  <div class="f2"><label>Quantidade produzida<input name="q" inputmode="decimal" placeholder="0"></label><label>Medida<input name="un" disabled></label></div>
-  <div class="sum" id="prev"></div><label>Observação (opcional)<input name="obs"></label>
+  <div class="f2"><label>Quantidade produzida<input name="q" inputmode="decimal" placeholder="0" required></label><label>Medida<input name="un" disabled></label></div>
+  <div id="ins"></div><div class="sum" id="prev"></div><label>Observação (opcional)<input name="obs" placeholder="Ex.: frango veio com mais gordura"></label>
   <div class="row"><button class="btn p" type="submit">Confirmar produção</button></div>`,f=>{
-    const prev=()=>{const p=P(f.r.value);f.un.value=p?.un||'';const q=num(f.q.value);const ch=q>0?baixaOP(p.id,q):{};const falta=Object.entries(ch).filter(([k,c])=>c.d<0&&num(P(k)?.estoque)+c.d<0);
-      $('#prev').innerHTML=q>0?`<div class="l"><span>Sai do estoque</span></div>${Object.entries(ch).filter(([k,c])=>c.d<0&&P(k)).map(([k,c])=>`<div class="l"><span>${esc(P(k).nome)}</span><b>${fmtQ(-c.d,P(k).un)}</b></div>`).join('')}<div class="l"><span>Entra no estoque</span><b>${esc(p.nome)} +${fmtQ(q,p.un)}</b></div>${adm()?`<div class="l"><span>Custo desta produção</span><b>${brl(custo(p)*q)}</b></div><div class="l"><span>Custo unitário</span><b>${brl(custo(p))} / ${esc(p.un)}</b></div>`:''}${falta.length?`<p class="bad">Atenção: estoque insuficiente de ${esc(falta.map(([k])=>P(k).nome).join(', '))}. O estoque vai ficar negativo.</p>`:''}`:'<p class="help">Informe a quantidade para ver o que sai do estoque.</p>'};
-    prev();f.addEventListener('input',prev);f.addEventListener('change',prev);
+    const prevista=()=>{const p=P(f.r.value),q=num(f.q.value);const ch=q>0?baixaOP(p.id,q):{};const o={};Object.entries(ch).forEach(([k,c])=>{if(c.d<0&&P(k))o[k]=-c.d});return o};
+    const montaIns=()=>{const pv=prevista(),ks=Object.keys(pv);const chave=f.r.value+'|'+f.q.value;if(chave===ult)return;ult=chave;
+      if(!ks.length){$('#ins').innerHTML='';return}
+      $('#ins').innerHTML=`<div class="grp" style="margin:0 0 6px">Insumos usados</div><p class="help" style="margin-bottom:8px">Já vem o que a ficha técnica prevê. Se usou mais ou menos (por exemplo, sobrou frango), troque pelo que foi usado de verdade. A sobra continua no estoque.</p>
+      <div class="opins">${ks.map(k=>{const pr=P(k),[uu,fa]=peq(pr.un);const v=real[k]!=null?real[k]:pv[k];return `<div class="opi"><span><b>${esc(pr.nome)}</b><small>Previsto: ${fmtQ(pv[k],pr.un)}</small></span><label>Usado de verdade (${uu})<input data-real="${esc(k)}" inputmode="decimal" required value="${String(+(v*fa).toFixed(fa>1?1:3)).replace(".",",")}"></label><small class="dif" data-dif="${esc(k)}"></small></div>`}).join('')}</div>`};
+    const lerReal=()=>{f.querySelectorAll('[data-real]').forEach(el=>{const k=el.dataset.real,[,fa]=peq(P(k).un);real[k]=el.value.trim()===''?null:num(el.value)/fa})};
+    const prev=()=>{const p=P(f.r.value);f.un.value=p?.un||'';const q=num(f.q.value);montaIns();lerReal();const pv=prevista();
+      f.querySelectorAll('[data-dif]').forEach(el=>{const k=el.dataset.dif,d=num(real[k])-pv[k];el.innerHTML=Math.abs(d)<1e-9?'<span class="muted">igual à ficha</span>':`<span class="${d>0?'bad':'ok'}">${d>0?'+':'−'} ${fmtQ(Math.abs(d),P(k).un)} ${d>0?'a mais':'a menos'} que a ficha</span>`});
+      const ct=Object.keys(pv).reduce((a,k)=>a+num(real[k])*custo(P(k)),0),cp=custo(p)*q;
+      const falta=Object.keys(pv).filter(k=>num(P(k)?.estoque)-num(real[k])<0);
+      $('#prev').innerHTML=q>0?`<div class="l"><span>Entra no estoque</span><b>${esc(p.nome)} +${fmtQ(q,p.un)}</b></div>${adm()?`<div class="l"><span>Custo real desta produção</span><b>${brl(ct)}</b></div><div class="l"><span>Custo unitário real</span><b>${brl(q?ct/q:0)} / ${esc(p.un)}</b></div>${Math.abs(ct-cp)>.005?`<div class="l"><span>Pela ficha seria</span><b class="${ct>cp?'bad':'ok'}">${brl(cp)} (${brl(q?cp/q:0)} / ${esc(p.un)})</b></div>`:''}`:''}${falta.length?`<p class="bad">Atenção: estoque insuficiente de ${esc(falta.map(k=>P(k).nome).join(', '))}. O estoque vai ficar negativo.</p>`:''}`:'<p class="help">Informe a quantidade para ver os insumos.</p>'};
+    prev();f.addEventListener('input',prev);f.addEventListener('change',e=>{if(e.target.name==='r'){real={};ult=''}prev()});
     f.addEventListener('submit',e=>{e.preventDefault();const p=P(f.r.value),q=num(f.q.value);if(!(q>0)){f.q.focus();toast('Informe a quantidade.');return}
-      const ch=baixaOP(p.id,q),bt=batch();bStock(bt,ch);const k=newId('movs');const opNum=Math.max(0,...S.movs.map(m=>num(m.opNum)))+1;const md=movDoc('producao',`${p.nome} +${fmtQ(q,p.un)} (consumiu ${chTxt(Object.fromEntries(Object.entries(ch).filter(([,c])=>c.d<0)))})`,ch,{obs:f.obs.value.trim(),id:k,opNum,custo:r2(custo(p)*q),cu:Object.fromEntries(Object.keys(ch).filter(x=>P(x)).map(x=>[x,r6(custo(P(x)))]))});bSet(bt,'movs/'+k,md);commit(bt,'');
-      openDlg('Produção confirmada',`<div class="okbox"><span class="okic">✓</span><div><b>OP nº ${opNum} registrada</b><small>O estoque já foi atualizado.</small></div></div>${cardOP(md,true)}<div class="row"><button type="button" class="btn p" id="outraOP">Fazer outra produção</button><button type="button" class="btn" data-close>Fechar</button></div>`,g=>g.querySelector('#outraOP').addEventListener('click',()=>openOP(p.id)))})})}
+      lerReal();const pv=prevista(),ch={};Object.keys(pv).forEach(k=>{ch[k]={d:-r6(num(real[k]))}});ch[p.id]={d:q};
+      const cu=Object.fromEntries(Object.keys(ch).filter(x=>P(x)).map(x=>[x,r6(custo(P(x)))]));const ct=r2(Object.keys(pv).reduce((a,k)=>a+num(real[k])*cu[k],0));
+      const bt=batch();bStock(bt,ch);const k=newId('movs');const opNum=Math.max(0,...S.movs.map(m=>num(m.opNum)))+1;
+      const md=movDoc('producao',`${p.nome} +${fmtQ(q,p.un)} (consumiu ${chTxt(Object.fromEntries(Object.entries(ch).filter(([,c])=>c.d<0)))})`,ch,{obs:f.obs.value.trim(),id:k,opNum,custo:ct,custoFicha:r2(custo(p)*q),prev:Object.fromEntries(Object.entries(pv).map(([a,b])=>[a,r6(b)])),cu,qtd:q,prod:p.id});
+      bSet(bt,'movs/'+k,md);commit(bt,'');
+      openDlg('Produção confirmada',`<div class="okbox"><span class="okic">✓</span><div><b>OP nº ${opNum} registrada</b><small>O estoque já foi atualizado com o que foi usado de verdade.</small></div></div>${cardOP(md,true)}<div class="row"><button type="button" class="btn p" id="outraOP">Fazer outra produção</button><button type="button" class="btn" data-close>Fechar</button></div>`,g=>g.querySelector('#outraOP').addEventListener('click',()=>openOP(p.id)))})})}
 function openAjuste(tipo,pre){const ps=lista(S.prod).filter(p=>p.tipo!=='kit');
   openDlg(tipo==='perda'?'Registrar perda':'Contagem do estoque',`<label>Produto<select name="r">${opts(ps,pre||ps[0]?.id)}</select></label>
   <div class="f2"><label>${tipo==='contagem'?'Quanto tem agora':'Quantidade perdida'}<input name="q" inputmode="decimal" placeholder="0"></label><label>Medida<select name="u"></select></label></div>
