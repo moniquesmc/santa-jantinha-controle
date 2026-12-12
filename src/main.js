@@ -327,7 +327,7 @@ function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=
 const dlg=$('#dlg');
 function openDlg(title,body,onMount){dlg.innerHTML=`<div class="dh"><h3>${title}</h3><button type="button" data-close>Fechar</button></div><form class="db" novalidate>${body}</form>`;if(!dlg.open)dlg.showModal();onMount&&onMount(dlg.querySelector('form'));dlg.scrollTop=0}
 dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-close]'))dlg.close()});
-dlg.addEventListener('close',()=>{dlg.innerHTML=''});
+dlg.addEventListener('close',()=>{if(!dlg.open)dlg.innerHTML=''});
 /* campos obrigatórios: asterisco e bloqueio do salvar */
 const marcaObrig=()=>dlg.querySelectorAll('[required]').forEach(el=>{const lb=el.closest('label');if(lb&&!lb.querySelector('.ast')){const tn=[...lb.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());const w=document.createElement('span');w.textContent=tn?tn.textContent:'';const sp=document.createElement('span');sp.className='ast';sp.textContent=' *';sp.setAttribute('aria-hidden','true');w.append(sp);if(tn)tn.replaceWith(w);else lb.prepend(w)}});
 new MutationObserver(marcaObrig).observe(dlg,{childList:true,subtree:true});
