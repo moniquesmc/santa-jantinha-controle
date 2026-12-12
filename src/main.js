@@ -169,8 +169,8 @@ function vFinanceiro(){const ct=filtro.ctipo,rc=ct==='receber';const all=Object.
 function vCadastros(){return hero('Cadastros','Clientes, fornecedores, formas de pagamento, formas de entrega e tipos de venda.')+`<div class="wrap">${Object.entries(CADS).map(([k,c])=>`<h2>${c.t}</h2><div class="list">${lista(S.cad[k]).map(x=>`<button class="card" data-cad="${k}" data-id="${esc(x.id)}"><div class="t"><strong>${esc(x.nome)}</strong>${x.taxa!=null&&x.taxa!==''?`<span class="muted">${k==='pagamentos'?nf(x.taxa,2)+'%':brl(x.taxa)}</span>`:''}</div>${x.razao||x.tel||x.end||x.doc?`<small class="muted">${esc([x.razao,x.tel,x.end,x.doc].filter(Boolean).join(' · '))}</small>`:''}</button>`).join('')||'<div class="empty">Nenhum cadastro.</div>'}</div><div class="row" style="margin-top:8px"><button class="btn s" data-cad="${k}">+ Adicionar</button></div>`).join('')}</div>`}
 
 /* ---- ajustes ---- */
-const FUNDOS=[['#f5f5f3','Cinza claro (padrão)'],['#ffffff','Branco'],['#f6f1e7','Bege'],['#eef3f8','Azul claro'],['#eef5ee','Verde claro'],['#f8eeee','Rosa claro']];
-const DESTAQUES=[['#2b2b2b','Grafite (padrão)'],['#9c2a1c','Vermelho brasa'],['#2f5d3a','Verde'],['#24476b','Azul'],['#6b3f1d','Marrom']];
+const FUNDOS=[['#f5f5f3','Cinza claro (padrão)'],['#faf4e8','Creme (da logo)'],['#ffffff','Branco'],['#f6f1e7','Bege'],['#eef3f8','Azul claro'],['#eef5ee','Verde claro'],['#f8eeee','Rosa claro']];
+const DESTAQUES=[['#2b2b2b','Grafite (padrão)'],['#5a0d10','Vinho (da logo)'],['#9c2a1c','Vermelho brasa'],['#2f5d3a','Verde'],['#24476b','Azul'],['#6b3f1d','Marrom']];
 const aparencia=()=>({tema:localStorage.getItem('sj-tema')||'auto',fundo:localStorage.getItem('sj-fundo')||'#f5f5f3',dest:localStorage.getItem('sj-dest')||'#2b2b2b'});
 function aplicaAparencia(){const a=aparencia(),r=document.documentElement;if(a.tema==='auto')r.removeAttribute('data-theme');else r.dataset.theme=a.tema;r.style.setProperty('--bgl',a.fundo);r.style.setProperty('--accl',a.dest)}
 aplicaAparencia();
@@ -464,7 +464,7 @@ document.addEventListener('click',async e=>{
 /* ================= login e dados ================= */
 let unsubs=[];
 function sair(){unsubs.forEach(u=>u());unsubs=[];signOut(auth)}
-function telaLogin(msg){S.on=false;$('#tabs').style.display='none';$('#atu').style.display='none';$('#v').innerHTML=hero('Controle Santa Jantinha','Entre com a sua conta Google para usar.')+`<div class="wrap"><div class="row" style="margin-top:16px"><button class="btn p" id="login">Entrar com Google</button></div>${msg?`<p class="note">${msg}</p>`:''}</div>`;
+function telaLogin(msg){S.on=false;$('#tabs').style.display='none';$('#atu').style.display='none';$('#v').innerHTML=`<div class="wrap"><img class="loginlogo" src="logo.webp" alt="Santa Jantinha"></div>`+hero('Controle de cozinha','Entre com a sua conta Google para usar.')+`<div class="wrap"><div class="row" style="margin-top:16px"><button class="btn p" id="login">Entrar com Google</button></div>${msg?`<p class="note">${msg}</p>`:''}</div>`;
   $('#login').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){if(e.code==='auth/popup-blocked')toast('O navegador bloqueou a janela de login. Permita janelas pop-up para este site e tente de novo.');else if(e.code==='auth/operation-not-supported-in-this-environment')signInWithRedirect(auth,new GoogleAuthProvider());else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('Não foi possível entrar. Tente de novo.')}};$('#sync').textContent='Desconectada'}
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let timer,rt=0;
