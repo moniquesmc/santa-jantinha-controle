@@ -431,3 +431,14 @@ let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();in
 $('#inst').onclick=async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice;instEv=null;$('#inst').classList.remove('show')};
 addEventListener('appinstalled',()=>{$('#inst').classList.remove('show');toast('Instalado! Procure o ícone “Santa Jantinha” no computador.')});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ================= atualizar versão ================= */
+const VERSAO=__VER__;
+const btAtu=$('#atu');
+btAtu.onclick=async()=>{btAtu.disabled=true;btAtu.textContent='Atualizando…';
+  try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(e){}
+  try{await Promise.all(['./','index.html','app.js','config.js'].map(u=>fetch(u,{cache:'reload'})))}catch(e){}
+  location.reload()};
+async function checaVersao(){try{const r=await fetch('versao.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
+  if(j.v&&j.v!==VERSAO){btAtu.classList.add('novo');btAtu.innerHTML='<span class="nv">Nova versão: </span>Atualizar'}}catch(e){}}
+checaVersao();setInterval(checaVersao,3*60*1000);addEventListener('focus',checaVersao);
