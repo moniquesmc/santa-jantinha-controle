@@ -84,6 +84,7 @@ function passo2(){marca(2);$('#st').textContent='Seus dados';const ens=info.ens|
   <div class="acts"><button class="wa" type="button" id="p2go" style="background:var(--vinho);box-shadow:0 8px 20px rgba(90,13,16,.25)">Revisar pedido</button><button class="lk" type="button" id="p2back">← Voltar ao carrinho</button></div>`;
   const c=$('#corpo');
   c.querySelector('#fTel').addEventListener('input',e=>{e.target.value=fmtTel(e.target.value)});
+  c.addEventListener('input',e=>e.target.classList.remove('err'));
   c.addEventListener('change',e=>{if(e.target.name==='ent'){cli.ent=e.target.value;$('#endBox').hidden=!precisaEnd()}if(e.target.name==='ret'){$('#fHora').disabled=e.target.value!=='hora';if(e.target.value==='hora')$('#fHora').focus()}});
   c.querySelector('#fGps').onclick=()=>{const b=$('#fGps');if(!navigator.geolocation){b.textContent='Seu celular não permite enviar a localização';return}b.textContent='Pegando sua localização…';navigator.geolocation.getCurrentPosition(p=>{cli.loc=`https://maps.google.com/?q=${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`;b.textContent='✓ Localização enviada (toque para atualizar)'},()=>{b.textContent='Não deu para pegar a localização. Escreva o endereço.'},{enableHighAccuracy:true,timeout:15000})};
   $('#p2back').onclick=passo1;
