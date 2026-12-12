@@ -35,7 +35,7 @@ header{background:var(--side);border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px;max-width:none}
 .logo{width:auto;height:44px;flex:none;display:block}
 .loginlogo{display:block;width:min(240px,60vw);height:auto;margin:8px 0 4px}
-@media(min-width:900px){header .bt{flex-direction:column;align-items:flex-start;gap:8px}header .logo{height:auto;width:132px;margin:-4px 0 0 -4px}header .brand{display:none}}
+@media(min-width:900px){header .wrap{align-items:center!important;text-align:center}header .bt{flex-direction:column;align-items:center;gap:6px}header .logo{height:auto;width:150px;margin:0 auto}header .brand{display:none}}
 .bt{display:flex;align-items:center;gap:11px}
 .brand{font-size:16px;font-weight:700;margin:0;line-height:1.2;letter-spacing:-.01em}
 header small{display:block;color:var(--soft);font-size:12.5px}
@@ -131,7 +131,7 @@ nav.tabs .sm{display:none}
  header{position:fixed;left:0;top:0;bottom:0;width:236px;border-bottom:0;border-right:1px solid var(--line);z-index:11}
  header .wrap{flex-direction:column;align-items:flex-start;padding:22px 18px;gap:14px}
  #sync{margin-left:0}
- nav.tabs{top:262px;bottom:auto;right:auto;width:236px;border:0;background:transparent;backdrop-filter:none;z-index:12}
+ nav.tabs{top:270px;bottom:auto;right:auto;width:236px;border:0;background:transparent;backdrop-filter:none;z-index:12}
  nav.tabs .wrap{grid-template-columns:1fr;gap:2px;padding:0 12px}
  nav.tabs a{display:flex;justify-content:flex-start;gap:11px;min-height:40px;padding:8px 12px;font-size:14px;font-weight:550;border-radius:9px;position:relative;transition:background .15s,color .15s}
  nav.tabs a:hover{background:var(--tag);color:var(--ink)}
