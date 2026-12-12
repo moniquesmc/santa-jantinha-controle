@@ -41,11 +41,11 @@ function monta(){
   const ordem=info.cats||[];const grupos=new Map;
   Object.values(all).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).forEach(i=>{const c=i.cat||'Outros';if(!grupos.has(c))grupos.set(c,[]);grupos.get(c).push(i)});
   const cats=[...grupos.keys()].sort((a,b)=>{const ia=ordem.indexOf(a),ib=ordem.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'pt-BR')});
-  const fechado=info.aberto===false,st=status(info.horas),foraHora=st&&!st.aberto;
-  const ps=$('#pStatus');ps.classList.toggle('off',fechado||foraHora);ps.querySelector('span').textContent=fechado?'Fechado no momento':st?st.txt:'Aberto para pedidos';
+  const E=estado(),fechado=E.bloq,st=E.st,foraHora=!E.agora;
+  const ps=$('#pStatus');ps.classList.toggle('off',fechado||foraHora);ps.querySelector('span').textContent=info.aberto===false?'Fechado no momento':st?st.txt:'Aberto para pedidos';
   $('#pTipo span').textContent='Só retirada';
   const ph=$('#pHor');ph.hidden=!!info.horas||!info.horario;ph.querySelector('span').textContent=info.horario||'';
-  const av=$('#aviso');const avt=fechado?'Estamos fechados no momento. Dá para ver o cardápio, e os pedidos voltam em breve.':foraHora?`${st.txt.replace('Fechado · ','Estamos fechados agora. A loja ')}. Você já pode montar e enviar o pedido, e ele é preparado quando abrirmos.`:info.aviso||'';av.hidden=!avt;av.classList.toggle('off',fechado||foraHora);av.firstElementChild.textContent=avt;
+  const av=$('#aviso');const abre=st&&!st.aberto?st.txt.replace('Fechado · ','A loja '):'';const avt=info.aberto===false?'Estamos fechados no momento. Dá para ver o cardápio, e os pedidos voltam em breve.':fechado?`Estamos fechados agora. ${abre?abre+'. ':''}Os pedidos ficam disponíveis no horário de funcionamento.`:foraHora?`Estamos fechados agora. ${abre?abre+'. ':''}Você já pode fazer seu pedido agendando a retirada.`:info.aviso||'';av.hidden=!avt;av.classList.toggle('off',fechado||foraHora);av.firstElementChild.textContent=avt;
   $('#tabs').innerHTML=cats.map((c,i)=>`<a href="#c-${slug(c)}"${i?'':' class="on"'}>${esc(c)}</a>`).join('');
   $('#menu').innerHTML=cats.length?cats.map(c=>`<section id="c-${slug(c)}"><h2>${esc(c)}</h2><div class="list">${grupos.get(c).map(i=>`<article class="item">${i.foto?`<img class="ico foto" src="${i.foto}" alt="${esc(i.nome)}" loading="lazy">`:`<span class="ico">${svg(icone(c))}</span>`}<div class="info"><h3>${esc(i.nome)}</h3>${i.desc||i.porcao?`<p>${esc([i.desc,i.porcao].filter(Boolean).join(' · '))}</p>`:''}<span class="preco">${brl(i.preco)}</span></div>${fechado?'':`<div class="qty" data-id="${esc(i.id)}"><button class="m" type="button" aria-label="Tirar ${esc(i.nome)}">−</button><b>0</b><button class="a" type="button" aria-label="Adicionar ${esc(i.nome)}">+</button></div>`}</article>`).join('')}</div></section>`).join(''):'<p class="vazio">O cardápio está sendo preparado. Volte daqui a pouco!</p>';
   const tel=info.whats?fmtTel(info.whats):'';
@@ -56,7 +56,7 @@ function monta(){
 function render(){let q=0,t=0;
   document.querySelectorAll('.qty').forEach(el=>{const n=cart[el.dataset.id]||0;el.querySelector('b').textContent=n;el.classList.toggle('has',n>0)});
   const ids=Object.keys(cart).filter(k=>cart[k]>0&&all[k]);ids.forEach(k=>{q+=cart[k];t+=cart[k]*all[k].preco});
-  $('#bq').textContent=q;$('#bt').textContent=brl(t);$('#bar').classList.toggle('show',q>0&&info.aberto!==false);
+  $('#bq').textContent=q;$('#bt').textContent=brl(t);$('#bar').classList.toggle('show',q>0&&!estado().bloq);
   if(sheet.classList.contains('show')&&passo===1)passo1();
   if(!ids.length&&sheet.classList.contains('show')&&passo===1)fecha()
   if(!ids.length&&$('#sheet').classList.contains('show'))fecha()}
@@ -70,10 +70,15 @@ const pgId=k=>{const f=FPG.find(x=>x[0]===k);return (info.pgs||[]).find(p=>f&&f[
 const pgNome=()=>{const f=FPG.find(x=>x[0]===cli.pgk);if(!f)return '';return f[1]+(/debito|credito/.test(cli.pgk)&&cli.band?' – '+cli.band:'')};
 const entRet=()=>(info.ens||[]).find(e=>/retir|balc|busca/i.test(e.nome));
 const hm=x=>x.replace(':','h');
-function slots(){const h=info.horas;const {d,m}=agoraSP();const ini=Math.ceil((m+30)/15)*15;const out=[];
-  const t=h?(h[d]?.on?(h[d].t||[]).filter(p=>p.a&&p.f):[]):[{a:'00:00',f:'23:59'}];
-  t.forEach(p=>{const a=mins(p.a);let f=mins(p.f);if(f<=a)f+=1440;for(let x=Math.max(a,ini);x<=f-15;x+=15)out.push(x)});
-  return [...new Set(out)].sort((a,b)=>a-b).map(x=>{x%=1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')})}
+const fmtRet=v=>{const p=v.split(' ');return p.length>1?p[0]+' às '+hm(p[1]):'hoje às '+hm(v)};
+const AG=()=>({on:true,int:15,ant:30,fim:15,dias:0,...(info.ag||{})});
+const dataSP=k=>{const t=new Date(Date.now()+k*864e5);return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(t)};
+const hhmm=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
+function slots(){const h=info.horas,g=AG();if(!g.on||info.aberto===false)return [];const {d,m}=agoraSP();const out=[];const pass=Math.max(5,+g.int||15);
+  for(let k=0;k<=(+g.dias||0);k++){const dd=(d+k)%7;const t=h?(h[dd]?.on?(h[dd].t||[]).filter(p=>p.a&&p.f):[]):(k?[]:[{a:'00:00',f:'23:59'}]);
+    t.forEach(p=>{const a=mins(p.a);let f=mins(p.f);if(f<=a)f+=1440;for(let x=a;x<=f-(+g.fim||0);x+=pass){if(k===0&&x<m+(+g.ant||0))continue;const k2=k+Math.floor(x/1440),xm=x%1440;out.push({k:k2,ord:k*1440+x,dt:dataSP(k2),h:hhmm(xm)})}})}
+  const vis=new Set;return out.sort((a,b)=>a.ord-b.ord).filter(o=>{const v=o.dt+' '+o.h;if(vis.has(v))return false;vis.add(v);return true}).map(o=>({...o,v:o.k===0?o.h:o.dt.slice(8,10)+'/'+o.dt.slice(5,7)+' '+o.h,dia:o.k===0?'Hoje':o.k===1?'Amanhã':DIAS[(d+o.k)%7]+', '+o.dt.slice(8,10)+'/'+o.dt.slice(5,7)}))}
+const estado=()=>{const fechado=info.aberto===false,st=status(info.horas),agora=!fechado&&(!st||st.aberto),agenda=!fechado&&slots().length>0;return {fechado,st,agora,agenda,bloq:!agora&&!agenda}};
 const taxa=()=>num(entSel()?.taxa);
 function num(v){return +v||0}
 const sheet=$('#sheet'),msg=$('#msg');let passo=1;
@@ -88,8 +93,8 @@ function passo2(){marca(2);$('#st').textContent='Seus dados';const ens=info.ens|
   <label>WhatsApp *<input id="fTel" type="tel" inputmode="tel" autocomplete="tel" value="${esc(cli.tel?fmtTel(cli.tel):'')}" placeholder="(62) 99999-9999"></label>
   <label>Forma de pagamento (na retirada) *</label><div class="opts">${FPG.map(([k,n])=>`<label class="opt"><input type="radio" name="pgk" value="${k}" ${cli.pgk===k?'checked':''}>${n}</label>`).join('')}</div>
   <div id="bandBox" ${/debito|credito/.test(cli.pgk||'')?'':'hidden'}><label>Bandeira do cartão *<select id="fBand"><option value="">Selecione a bandeira</option>${BAND.map(b=>`<option ${cli.band===b?'selected':''}>${b}</option>`).join('')}</select></label></div>
-  <div class="opts" style="margin-top:16px"><label class="opt"><input type="checkbox" id="fAg" ${cli.ret==='hora'?'checked':''}><span class="tx">Agendar retirada<small>Se não marcar, preparamos seu pedido assim que ele chegar.</small></span></label></div>
-  <div id="horaBox" ${cli.ret==='hora'?'':'hidden'}>${(()=>{const sl=slots();return sl.length?`<label>Horário da retirada *<select id="fHora"><option value="">Selecione o horário</option>${sl.map(x=>`<option value="${x}" ${cli.hora===x?'selected':''}>${hm(x)}</option>`).join('')}</select></label>`:'<p class="note" style="text-align:left;margin-top:0">Não há mais horários para agendar hoje.</p>'})()}</div>
+  ${(()=>{const E=estado();if(!E.agora)cli.ret='hora';if(!E.agenda)return '';return `<div class="opts" style="margin-top:16px"><label class="opt"><input type="checkbox" id="fAg" ${cli.ret==='hora'?'checked':''} ${E.agora?'':'disabled'}><span class="tx">Agendar retirada<small>${E.agora?'Se não marcar, preparamos seu pedido assim que ele chegar.':'Estamos fechados agora: escolha o horário da retirada.'}</small></span></label></div>`})()}
+  <div id="horaBox" ${cli.ret==='hora'&&estado().agenda?'':'hidden'}>${(()=>{const sl=slots();if(!sl.length)return '';const gs=[...new Set(sl.map(x=>x.dia))];return `<label>Horário da retirada *<select id="fHora"><option value="">Selecione o horário</option>${gs.map(gd=>`<optgroup label="${gd}">${sl.filter(x=>x.dia===gd).map(x=>`<option value="${x.v}" ${cli.hora===x.v?'selected':''}>${gd==='Hoje'?'Hoje':gd.split(',')[0]}, ${hm(x.h)}</option>`).join('')}</optgroup>`).join('')}</select></label>`})()}</div>
   <label>Observação (opcional)<textarea id="fObs" placeholder="Ex.: sem vinagrete, espeto bem passado">${esc(cli.obs||'')}</textarea></label>
   <div class="acts"><button class="wa" type="button" id="p2go" style="background:var(--vinho);box-shadow:0 8px 20px rgba(90,13,16,.25)">Revisar pedido</button><button class="lk" type="button" id="p2back">← Voltar ao carrinho</button></div>`;
   const c=$('#corpo');
@@ -98,20 +103,21 @@ function passo2(){marca(2);$('#st').textContent='Seus dados';const ens=info.ens|
   c.addEventListener('change',e=>{if(e.target.name==='pgk')$('#bandBox').hidden=!/debito|credito/.test(e.target.value);if(e.target.id==='fAg')$('#horaBox').hidden=!e.target.checked});
   $('#p2back').onclick=passo1;
   $('#p2go').onclick=()=>{const g=id=>c.querySelector(id);c.querySelectorAll('.err').forEach(x=>x.classList.remove('err'));
-    cli.nome=g('#fNome').value.trim();cli.tel=g('#fTel').value.replace(/\D/g,'');cli.ent=entRet()?.id||'';cli.pgk=c.querySelector('[name=pgk]:checked')?.value||'';cli.band=/debito|credito/.test(cli.pgk)?(g('#fBand')?.value||''):'';cli.pg=pgId(cli.pgk);cli.ret=g('#fAg').checked?'hora':'agora';cli.hora=cli.ret==='hora'?(g('#fHora')?.value||''):'';cli.end='';cli.loc='';cli.obs=g('#fObs').value.trim();salvaCli();
+    cli.nome=g('#fNome').value.trim();cli.tel=g('#fTel').value.replace(/\D/g,'');cli.ent=entRet()?.id||'';cli.pgk=c.querySelector('[name=pgk]:checked')?.value||'';cli.band=/debito|credito/.test(cli.pgk)?(g('#fBand')?.value||''):'';cli.pg=pgId(cli.pgk);cli.ret=g('#fAg')?.checked||!estado().agora?'hora':'agora';cli.hora=cli.ret==='hora'?(g('#fHora')?.value||''):'';cli.end='';cli.loc='';cli.obs=g('#fObs').value.trim();salvaCli();
+    if(estado().bloq){msg.style.color='#b3261e';msg.textContent='Estamos fechados agora e não dá para fazer pedidos. Tente no horário de funcionamento.';return}
     const falta=[];if(!cli.nome)falta.push(['#fNome','seu nome']);if(cli.tel.length<10)falta.push(['#fTel','um WhatsApp válido com DDD']);if(!cli.pgk)falta.push([null,'a forma de pagamento']);if(/debito|credito/.test(cli.pgk)&&!cli.band)falta.push(['#fBand','a bandeira do cartão']);if(cli.ret==='hora'&&!cli.hora)falta.push([g('#fHora')?'#fHora':null,'o horário da retirada']);
     if(falta.length){falta.forEach(([s])=>s&&s!=='.opts'&&g(s)?.classList.add('err'));msg.style.color='#b3261e';msg.textContent='Falta preencher: '+falta.map(x=>x[1]).join(', ')+'.';const f=falta[0][0];if(f&&f!=='.opts')g(f)?.focus();return}
     msg.style.color='';passo3()}}
 function passo3(){marca(3);$('#st').textContent='Confirme seu pedido';const is=ids(),sb=subtotal(),tx=0,e=null,pg={nome:pgNome()};
   $('#corpo').innerHTML=`<div class="rv">${is.map(k=>`<div class="r"><span>${cart[k]}× ${esc(all[k].nome)}</span><b>${brl(cart[k]*all[k].preco)}</b></div>`).join('')}${tx?`<div class="r"><span>Taxa de entrega</span><b>${brl(tx)}</b></div>`:''}<div class="r" style="font-size:18px"><span style="color:var(--ink);font-weight:700">Total</span><b>${brl(sb+tx)}</b></div></div>
-  <div class="rv"><div class="r"><span>Nome</span><b>${esc(cli.nome)}</b></div><div class="r"><span>WhatsApp</span><b>${esc(fmtTel(cli.tel))}</b></div>${precisaEnd()?`<div class="r"><span>Endereço</span><b>${esc(cli.end)}${cli.loc?' · com localização':''}</b></div>`:''}<div class="r"><span>Pagamento</span><b>${esc(pg.nome)}</b></div><div class="r"><span>Retirada</span><b>${cli.ret==='hora'?'Agendada para '+esc(hm(cli.hora)):'Assim que ficar pronto'}</b></div>${cli.obs?`<div class="r"><span>Obs.</span><b>${esc(cli.obs)}</b></div>`:''}</div>
+  <div class="rv"><div class="r"><span>Nome</span><b>${esc(cli.nome)}</b></div><div class="r"><span>WhatsApp</span><b>${esc(fmtTel(cli.tel))}</b></div>${precisaEnd()?`<div class="r"><span>Endereço</span><b>${esc(cli.end)}${cli.loc?' · com localização':''}</b></div>`:''}<div class="r"><span>Pagamento</span><b>${esc(pg.nome)}</b></div><div class="r"><span>Retirada</span><b>${cli.ret==='hora'?'Agendada: '+esc(fmtRet(cli.hora)):'Assim que ficar pronto'}</b></div>${cli.obs?`<div class="r"><span>Obs.</span><b>${esc(cli.obs)}</b></div>`:''}</div>
   <div class="acts"><button class="wa" type="button" id="p3go" style="background:var(--ok)">Fazer pedido · ${brl(sb+tx)}</button><button class="lk" type="button" id="p3back">← Alterar dados</button></div><p class="note">O pagamento é feito na retirada${cli.pgk==='pix'&&info.pix?' (ou adiantado pelo Pix: a chave aparece depois)':''}.</p>`;
   $('#p3back').onclick=passo2;
-  $('#p3go').onclick=async()=>{const b=$('#p3go');b.disabled=true;b.textContent='Enviando…';
+  $('#p3go').onclick=async()=>{const E=estado();if(E.bloq||(cli.ret!=='hora'&&!E.agora)||(cli.ret==='hora'&&!slots().some(x=>x.v===cli.hora))){msg.style.color='#b3261e';msg.textContent=E.bloq?'Estamos fechados agora e não dá para fazer pedidos.':'Esse horário não está mais disponível. Escolha outro.';if(!E.bloq)passo2();return}const b=$('#p3go');b.disabled=true;b.textContent='Enviando…';
     const cod=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
     const d={nome:cli.nome.slice(0,80),tel:cli.tel.slice(0,20),itens:is.map(k=>({r:k,nome:all[k].nome,q:cart[k],p:all[k].preco})),sub:sb,taxa:tx,total:sb+tx,entrega:cli.ent||'',entregaNome:entRet()?.nome||'Retirada',pagamento:cli.pg||'',pagamentoNome:pg.nome,retirada:cli.ret==='hora'?cli.hora:'agora',end:precisaEnd()?cli.end.slice(0,300):'',loc:precisaEnd()?(cli.loc||'').slice(0,200):'',obs:(cli.obs||'').slice(0,500),status:'novo',t:Date.now(),cod};
     try{await setDoc(doc(collection(fs,'encomendas')),d);sucesso(d,pg)}catch(err){console.error(err);b.disabled=false;b.textContent='Tentar de novo';msg.style.color='#b3261e';msg.textContent='Não deu para enviar. Verifique a internet e tente de novo.'}}}
-const textoWa=d=>`*Pedido online #${d.cod} – Santa Jantinha*\nNome: ${d.nome}\n\n${d.itens.map(i=>`• ${i.q}x ${i.nome} – ${brl(i.q*i.p)}`).join('\n')}${d.taxa?`\nTaxa de entrega: ${brl(d.taxa)}`:''}\n*Total: ${brl(d.total)}*\n${d.entregaNome?'Recebe: '+d.entregaNome+'\n':''}${d.end?'Endereço: '+d.end+'\n':''}${d.loc?'Localização: '+d.loc+'\n':''}${d.pagamentoNome?'Pagamento: '+d.pagamentoNome+'\n':''}Retirada: ${d.retirada==='agora'?'assim que ficar pronto':'agendada para '+hm(d.retirada)}${d.obs?'\nObs.: '+d.obs:''}`;
+const textoWa=d=>`*Pedido online #${d.cod} – Santa Jantinha*\nNome: ${d.nome}\n\n${d.itens.map(i=>`• ${i.q}x ${i.nome} – ${brl(i.q*i.p)}`).join('\n')}${d.taxa?`\nTaxa de entrega: ${brl(d.taxa)}`:''}\n*Total: ${brl(d.total)}*\n${d.entregaNome?'Recebe: '+d.entregaNome+'\n':''}${d.end?'Endereço: '+d.end+'\n':''}${d.loc?'Localização: '+d.loc+'\n':''}${d.pagamentoNome?'Pagamento: '+d.pagamentoNome+'\n':''}Retirada: ${d.retirada==='agora'?'assim que ficar pronto':'agendada para '+fmtRet(d.retirada)}${d.obs?'\nObs.: '+d.obs:''}`;
 function sucesso(d,pg){marca(4);$('#st').textContent='Pedido enviado!';cart={};save();render();
   $('#corpo').innerHTML=`<div class="ok-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div><p class="cen" style="margin:0">Número do seu pedido</p><div class="cod">#${esc(d.cod)}</div><p class="cen">Recebemos seu pedido de <b>${brl(d.total)}</b>. A loja já foi avisada e confirma pelo WhatsApp.</p>
   ${cli.pgk==='pix'&&info.pix?`<div class="pix"><div><small style="color:var(--soft)">Chave Pix</small><br><b id="pixK">${esc(info.pix)}</b></div><button type="button" id="cpPix">Copiar</button></div>`:''}

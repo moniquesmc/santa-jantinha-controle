@@ -144,7 +144,7 @@ function vInicio(){
 const encNovos=()=>(S.enc||[]).filter(e=>e.status==='novo');
 function cardEnc(e){const ens=e.entregaNome||cadNome('entregas',e.entrega)||'',pgn=e.pagamentoNome||cadNome('pagamentos',e.pagamento)||'',tel=String(e.tel||'').replace(/\D/g,'');
   return `<div class="card enc ${e.status}"><div class="t"><strong><span class="hr">#${esc(e.cod||'')}</span>${esc(e.nome||'Sem nome')}</strong><b>${brl(e.total)}</b></div>
-  <small class="muted">${new Date(e.t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(ens)} · ${esc(pgn)}${e.retirada?` · ${e.retirada==='agora'?'o quanto antes':'para '+esc(e.retirada)}`:''}</small>
+  <small class="muted">${new Date(e.t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(ens)} · ${esc(pgn)}${e.retirada?` · ${e.retirada==='agora'?'retirar agora':'retirar '+esc(e.retirada.includes(' ')?e.retirada.replace(' ',' às '):'hoje às '+e.retirada)}`:''}</small>
   <div style="margin:6px 0">${(e.itens||[]).map(i=>`<div class="l"><span>${nf(i.q,0)}× ${esc(i.nome||P(i.r)?.nome||'?')}</span><span class="muted">${brl(num(i.q)*num(i.p))}</span></div>`).join('')}${num(e.taxa)?`<div class="l"><span>Taxa de entrega</span><span class="muted">${brl(e.taxa)}</span></div>`:''}</div>
   ${e.end?`<small>Endereço: ${esc(e.end)}${e.loc?` · <a href="${esc(e.loc)}" target="_blank" rel="noopener">ver no mapa</a>`:''}</small>`:e.loc?`<small><a href="${esc(e.loc)}" target="_blank" rel="noopener">Localização do cliente</a></small>`:''}
   ${e.obs?`<small>Obs.: ${esc(e.obs)}</small>`:''}
@@ -275,7 +275,9 @@ const SUBS={atualizar:['Atualizar o app','Carregar a versão mais nova','<path d
   duvidas:['Dúvidas','Como usar cada parte do app','<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01"/>'],
   preco:['Preço sugerido','Meta de custo ou multiplicador','<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L2 12V2h10l8.6 8.6a2 2 0 010 2.8z"/><circle cx="7" cy="7" r="1.5"/>'],
   equipe:['Equipe','Quem pode usar o app','<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8"/>'],
-  ideias:['Ideias de melhoria','Envie sugestões; a dona aprova','<path d="M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/>']};
+  ideias:['Ideias de melhoria','Envie sugestões; a dona aprova','<path d="M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/>'],
+  zerar:['Zerar lançamentos de teste','Começar do zero mantendo produtos e cadastros','<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>']};
+const ZERAR=[['pedidos','Vendas'],['encomendas','Pedidos online'],['movs','Produção, perdas, contagens e compras no estoque'],['compras','Compras'],['contas','Contas a pagar e a receber'],['caixas','Fechamentos de caixa'],['lotes','Lotes e validades']];
 const ic=(d,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const DUV=[
  ['Primeiros passos',[
@@ -300,6 +302,8 @@ const DUV=[
   ['Como coloco foto nos produtos?','Abra o produto em <a href="#produtos">Produtos</a> e toque em "Escolher foto" (no celular dá para tirar na hora). O app recorta em quadrado e diminui a foto sozinho. Salve, e em instantes ela aparece no cardápio digital. Para trocar ou tirar, abra o produto de novo.'],
   ['O que é a DRE e como categorizo as despesas?','A DRE mostra o resultado do mês em linhas: receita, descontos, taxas, impostos, custo dos produtos, perdas e cada grupo de despesa, até o lucro ou prejuízo. Cada tipo de despesa (em <a href="#cadastros">Cadastros</a> › Tipos de despesa) tem um "Grupo na DRE": ocupação, pessoal, operacionais, administrativas, marketing, financeiras, impostos ou outras. Ao lançar uma despesa em Financeiro, escolha o tipo, e ela cai no grupo certo. Veja em Configurações › Relatórios › DRE.'],
   ['Como funciona a validade e o lote?','Na compra, cada item tem Lote e Validade (opcionais). Na ordem de produção tem a Validade, e o lote é o número da OP. Se você colocar no produto quantos dias ele dura, a validade já vem sugerida. O app considera que o mais antigo é usado primeiro e avisa no Início o que vence em até 3 dias.'],
+  ['Como fecho o restaurante para não receber pedidos?','Na aba <a href="#cardapio">Cardápio</a>, toque em "Fechar restaurante". Os clientes continuam vendo o cardápio, mas não conseguem pedir nem agendar. Para voltar, toque em "Abrir para pedidos". Fora do horário de funcionamento o cardápio já não aceita pedidos para agora: só agendamento, se estiver ligado.'],
+  ['Como ajusto o agendamento da retirada?','Na aba <a href="#cardapio">Cardápio</a>, em "Agendamento de retirada", escolha se o cliente pode agendar, o intervalo entre os horários (15, 20, 30 ou 60 minutos), o tempo mínimo de preparo, até quanto antes de fechar ele pode retirar e para quantos dias à frente pode agendar. Depois toque em Salvar.'],
   ['Como funciona o cardápio digital?','Em a aba <a href="#cardapio">Cardápio</a> você copia o link para mandar aos clientes e preenche WhatsApp, endereço e horário. Os preços vêm do cadastro dos produtos. O que acabou no estoque some sozinho do cardápio. Para um produto que não controla estoque, desmarque "Esconder do cardápio quando acabar no estoque" no produto. O cliente monta o pedido e envia pelo WhatsApp.'],
   ['E se a produção não bater certinho com a ficha (sobrou ou faltou)?','Na ordem de produção aparece cada insumo com o que a ficha prevê. Se usou mais ou menos (por exemplo, com 1 kg de frango fez 10 espetinhos e sobraram 118 g), troque pelo total usado de verdade, 0,882 kg: só isso sai do estoque, a sobra continua lá e o custo unitário é calculado com o real. Para acompanhar as diferenças, use o relatório "Produção: previsto x real".'],
   ['Como registro uma perda?','Em Estoque e produção, toque em "Perda ou estrago", escolha o item e a quantidade. Sai do estoque e fica registrado.'],
@@ -412,9 +416,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   if(t.id==='relCsv')baixaCsv()});
 
 function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=aparencia(),ids=S.ideias||[];
-  if(!SUBS[sub])return hero('Configurações','Atualize o app, deixe com a sua cara e tire dúvidas.')+`<div class="wrap"><div class="tiles">${Object.entries(SUBS).filter(([k])=>adm()||!['relatorios','preco','equipe','cardapio'].includes(k)).map(([k,[n,d,i]])=>`<a class="tile" href="#ajustes/${k}"><span class="ti">${ic(i,22)}</span><span><b>${n}${k==='atualizar'&&temNova?' <i class="pill">nova versão</i>':''}</b><small>${d}</small></span><span class="chev">${ic('<path d="M9 6l6 6-6 6"/>',18)}</span></a>`).join('')}</div>
+  if(!SUBS[sub])return hero('Configurações','Atualize o app, deixe com a sua cara e tire dúvidas.')+`<div class="wrap"><div class="tiles">${Object.entries(SUBS).filter(([k])=>(k!=='zerar'||S.dona)&&(adm()||!['relatorios','preco','equipe','cardapio'].includes(k))).map(([k,[n,d,i]])=>`<a class="tile" href="#ajustes/${k}"><span class="ti">${ic(i,22)}</span><span><b>${n}${k==='atualizar'&&temNova?' <i class="pill">nova versão</i>':''}</b><small>${d}</small></span><span class="chev">${ic('<path d="M9 6l6 6-6 6"/>',18)}</span></a>`).join('')}</div>
   <div class="conta"><span>Conectada como <b>${esc(S.email)}</b></span><button class="btn s" id="sair">Sair</button></div></div>`;
-  if(!adm()&&['relatorios','preco','equipe','cardapio'].includes(sub)){location.hash='ajustes';return ''}
+  if((!adm()&&['relatorios','preco','equipe','cardapio'].includes(sub))||(sub==='zerar'&&!S.dona)){location.hash='ajustes';return ''}
   const [n,d]=SUBS[sub];
   const back=`<a class="voltar" href="#ajustes">${ic('<path d="M15 6l-6 6 6 6"/>',16)} Configurações</a>`;
   const corpo={
@@ -426,6 +430,13 @@ function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=
     <div class="panel"><h3>Cor de fundo</h3>${cores(FUNDOS,a.fundo,'fundo')}<p class="help" style="margin-top:10px">No tema escuro o fundo fica sempre escuro.</p></div>
     <div class="panel"><h3>Cor de destaque</h3><p class="help">Usada nos botões principais e no item escolhido do menu.</p>${cores(DESTAQUES,a.dest,'dest')}</div>
     <div class="row"><button type="button" class="btn" id="apPadrao">Voltar ao padrão</button><span class="help">Vale só para este aparelho. Cada pessoa pode deixar do seu jeito.</span></div>`,
+   zerar:()=>`<div class="panel"><p style="margin-top:0">Use isto uma vez, para apagar os testes antes de começar a lançar de verdade.</p>
+    <div class="f2"><div><b>Vai ser apagado</b><ul style="margin:6px 0 0;padding-left:20px">${ZERAR.map(([,n])=>`<li>${n}</li>`).join('')}</ul></div>
+    <div><b>Fica como está</b><ul style="margin:6px 0 0;padding-left:20px"><li>Produtos, fichas técnicas e fotos</li><li>Todos os cadastros (clientes, fornecedores, formas de pagamento, tipos…)</li><li>Cardápio, horários e configurações</li><li>Ideias de melhoria e equipe</li></ul></div></div>
+    <label class="chk" style="margin-top:14px"><input type="checkbox" id="zEst" checked> Zerar também o estoque de todos os produtos (depois faça a contagem inicial em Estoque e produção)</label>
+    <p class="help">Antes de apagar, o app baixa uma cópia de segurança de tudo para o seu computador.</p>
+    <label style="margin-top:10px">Para confirmar, escreva ZERAR<input id="zConf" autocomplete="off" placeholder="ZERAR"></label>
+    <div class="row" style="margin-top:12px"><button class="btn d" id="btZerar">Baixar cópia e zerar</button></div><p class="help" id="zMsg">${zRes}</p></div>`,
    duvidas:vDuvidas,
    cardapio:vCardCfg,
    relatorios:vRelatorios,
@@ -454,7 +465,7 @@ function dispVenda(p){if(p.cardEsc===false)return true;const ch=baixaVenda(p.id,
 let cardT=0,cardSujo=false;function agendaCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;clearTimeout(cardT);cardT=setTimeout(syncCard,2500)}
 function syncCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;const want={};
   lista(S.prod).filter(p=>(p.tipo==='acabado'||p.tipo==='kit')&&num(p.venda)>0&&p.cardapio!==false).forEach(p=>{want[p.id]={nome:p.nome,preco:r2(num(p.venda)),cat:p.cat||'Outros',desc:p.desc||'',porcao:S.rec[p.id]?.porcao||'',disp:dispVenda(p),foto:S.fotos[p.id]?.img||''}});
-  const ci=S.cfg.card||{};want._info={whats:ci.whats||'',end:ci.end||'',horario:ci.horas?resumoHoras(ci.horas):ci.horario||'',horas:ci.horas||null,maps:ci.maps||'',pix:ci.pix||'',pgs:lista(S.cad.pagamentos).map(x=>({id:x.id,nome:x.nome})),ens:lista(S.cad.entregas).map(x=>({id:x.id,nome:x.nome,taxa:num(x.taxa)})),aviso:ci.aviso||'',aberto:ci.aberto!==false,cats:lista(S.cad.categorias).map(c=>c.nome)};
+  const ci=S.cfg.card||{};want._info={whats:ci.whats||'',end:ci.end||'',horario:ci.horas?resumoHoras(ci.horas):ci.horario||'',horas:ci.horas||null,maps:ci.maps||'',pix:ci.pix||'',pgs:lista(S.cad.pagamentos).map(x=>({id:x.id,nome:x.nome})),ens:lista(S.cad.entregas).map(x=>({id:x.id,nome:x.nome,taxa:num(x.taxa)})),aviso:ci.aviso||'',aberto:ci.aberto!==false,ag:{...AGPAD,...(ci.ag||{})},cats:lista(S.cad.categorias).map(c=>c.nome)};
   const strip=o=>{const {id,...r}=o||{};return JSON.stringify(Object.keys(r).sort().map(k=>[k,r[k]]))};
   const bt=batch();let n=0;
   for(const[k,v]of Object.entries(want)){if(!S.card[k]||strip(S.card[k])!==strip(v)){bt.set(ref('cardapio/'+k),v);n++}}
@@ -472,8 +483,11 @@ function lerHoras(){const o={};document.querySelectorAll('.hd').forEach(el=>{con
 const hTxt=v=>{const [h,m]=v.split(':');return +m?`${+h}h${m}`:`${+h}h`};
 function resumoHoras(h){const g=[];DORD.forEach(d=>{const x=h[d];const k=x&&x.on&&x.t?.length?x.t.map(p=>hTxt(p.a)+' às '+hTxt(p.f)).join(' e '):'fechado';const l=g.at(-1);if(l&&l.k===k)l.d.push(d);else g.push({k,d:[d]})});
   const ab=n=>DIAS[n].slice(0,3).toLowerCase();return g.filter(x=>x.k!=='fechado').map(x=>(x.d.length>1?`${ab(x.d[0])} a ${ab(x.d.at(-1))}`:ab(x.d[0]))+', '+x.k).join(' · ')||'Sem horário definido'}
-function vCardCfg(){const ci=S.cfg.card||{};const its=Object.entries(S.card).filter(([k])=>k!=='_info');const on=its.filter(([,v])=>v.disp).length;
-  return `<div class="panel"><h3>Link do cardápio</h3><p class="muted">Mande este link para os clientes (WhatsApp, Instagram). Os preços vêm dos produtos e o que acabou no estoque some sozinho.</p>
+const AGPAD={on:true,int:15,ant:30,fim:15,dias:0};
+function vCardCfg(){const ci=S.cfg.card||{};const its=Object.entries(S.card).filter(([k])=>k!=='_info');const on=its.filter(([,v])=>v.disp).length;const ab=ci.aberto!==false;const ag={...AGPAD,...(ci.ag||{})};
+  const sel=(id,v,ops)=>`<select id="${id}">${ops.map(([x,t])=>`<option value="${x}" ${+v===x?'selected':''}>${t}</option>`).join('')}</select>`;
+  return `<div class="panel lojaSt ${ab?'ok':'off'}"><div class="row" style="justify-content:space-between;align-items:center;gap:14px"><div><h3 style="margin:0">${ab?'Restaurante aberto para pedidos':'Restaurante fechado: cardápio sem pedidos'}</h3><p class="muted" style="margin:4px 0 0">${ab?'Os clientes pedem pelo cardápio dentro do horário de funcionamento. Fora do horário, só dá para agendar (se o agendamento estiver ligado).':'Os clientes veem o cardápio, mas não conseguem pedir nem agendar até você abrir de novo.'}</p></div>${adm()?`<button class="btn ${ab?'d':'p'}" id="lojaTg" style="flex:none">${ab?'Fechar restaurante':'Abrir para pedidos'}</button>`:''}</div></div>
+  `+`<div class="panel"><h3>Link do cardápio</h3><p class="muted">Mande este link para os clientes (WhatsApp, Instagram). Os preços vêm dos produtos e o que acabou no estoque some sozinho.</p>
   <div class="row"><input readonly value="${esc(linkCard())}" style="flex:1 1 260px"><button class="btn" id="cpCard">Copiar link</button><a class="btn" href="${esc(linkCard())}" target="_blank" rel="noopener">Abrir</a></div>
   <p class="help" style="margin-top:10px">Agora: ${on} ${on==1?'item aparecendo':'itens aparecendo'}${its.length-on?` · ${its.length-on} escondidos porque acabaram`:''}. Para tirar ou colocar um produto, use a lista "Produtos no cardápio" logo abaixo.</p></div>
   <div class="panel" id="cardInfo"><h3>Informações da loja</h3><div class="fg c2"><label>WhatsApp para pedidos<input id="cd_whats" inputmode="tel" value="${esc(ci.whats?fmtTel(ci.whats):'')}" placeholder="(62) 99999-9999"></label></div>
@@ -483,8 +497,23 @@ function vCardCfg(){const ci=S.cfg.card||{};const its=Object.entries(S.card).fil
   <label>Localização no mapa (link do Google Maps)<input id="cd_maps" value="${esc(ci.maps||'')}" placeholder="Cole aqui o link de compartilhar do Google Maps"><small>No Google Maps, ache a loja, toque em Compartilhar e copie o link. O cliente vê o botão "Como chegar".</small></label>
   <label>Chave Pix (opcional)<input id="cd_pix" value="${esc(ci.pix||'')}" placeholder="Aparece para quem escolher pagar com Pix"></label>
   <label>Aviso no topo (opcional)<input id="cd_aviso" value="${esc(ci.aviso||'')}" placeholder="Ex.: hoje tem espeto de cupim!"></label></div>
-  <label class="chk"><input type="checkbox" id="cd_aberto" ${ci.aberto!==false?'checked':''}> Loja aberta para pedidos (desmarque para mostrar "Fechado no momento")</label>
+  <div class="grp" style="margin:18px 0 4px">Agendamento de retirada</div><p class="help" style="margin:0 0 8px">Os horários oferecidos ao cliente seguem o horário de funcionamento acima.</p>
+  <label class="chk"><input type="checkbox" id="ag_on" ${ag.on?'checked':''}> Permitir que o cliente agende a retirada</label>
+  <div class="fg c2"><label>Intervalo entre horários${sel('ag_int',ag.int,[[15,'De 15 em 15 minutos'],[20,'De 20 em 20 minutos'],[30,'De 30 em 30 minutos'],[60,'De 1 em 1 hora']])}</label>
+  <label>Tempo mínimo de preparo${sel('ag_ant',ag.ant,[[15,'15 minutos'],[30,'30 minutos'],[45,'45 minutos'],[60,'1 hora'],[90,'1 hora e meia'],[120,'2 horas']])}<small>O primeiro horário oferecido é a partir de agora + este tempo.</small></label>
+  <label>Último horário para retirada${sel('ag_fim',ag.fim,[[0,'Até a hora de fechar'],[15,'15 minutos antes de fechar'],[30,'30 minutos antes de fechar'],[60,'1 hora antes de fechar']])}</label>
+  <label>Para quais dias pode agendar${sel('ag_dias',ag.dias,[[0,'Só para hoje'],[1,'Hoje e amanhã'],[3,'Até 3 dias à frente'],[7,'Até 7 dias à frente']])}</label></div>
   <div class="row" style="margin-top:12px"><button class="btn p" id="saveCard">Salvar</button></div></div>`}
+
+let zRes='';
+async function zerarTudo(est){const b=$('#btZerar'),m=$('#zMsg');b.disabled=true;const sm=t=>{zRes=t;const x=$('#zMsg');if(x)x.textContent=t};
+  try{sm('Baixando a cópia de segurança…');const bk={feito:new Date().toISOString(),por:S.email};
+    for(const [c] of [...ZERAR,['produtos'],['receitas']]){const q=await getDocs(collection(fs,c));bk[c]=q.docs.map(d=>({id:d.id,...d.data()}))}
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(bk)],{type:'application/json'}));a.download='copia-santa-jantinha-'+hoje()+'.json';document.body.appendChild(a);a.click();a.remove();
+    let n=0;for(const [c,nm] of ZERAR){const ds=bk[c];for(let i=0;i<ds.length;i+=400){const bt=writeBatch(fs);ds.slice(i,i+400).forEach(d=>bt.delete(doc(fs,c,d.id)));await bt.commit();n+=Math.min(400,ds.length-i);sm(`Apagando ${nm}… (${n} itens apagados)`)}}
+    if(est){const ps=bk.produtos.filter(p=>num(p.estoque)!==0);for(let i=0;i<ps.length;i+=400){const bt=writeBatch(fs);ps.slice(i,i+400).forEach(p=>bt.update(doc(fs,'produtos',p.id),{estoque:0}));await bt.commit()}}
+    sm(`Pronto! ${n} lançamentos de teste apagados${est?' e estoque zerado':''}. A cópia foi baixada para o seu computador.`);toast('Tudo zerado. Pode começar a lançar!')}
+  catch(e){console.error(e);sm('Não deu para terminar: '+(e?.message||e)+'. Tente de novo.');b.disabled=false}}
 
 /* ================= diálogos ================= */
 const dlg=$('#dlg');
@@ -816,7 +845,9 @@ document.addEventListener('click',async e=>{
   else if(d.undo){const m=S.movs.find(x=>x.id===d.undo);if(m)confirmBtn(t,()=>{const bt=batch();bStock(bt,m.ch||{},-1);bt.delete(ref('movs/'+m.id));commit(bt,'Movimento desfeito.')})}
   else if(d.modo){S.cfg={...S.cfg,modo:d.modo};document.querySelectorAll('[data-modo]').forEach(b=>b.classList.toggle('on',b===t))}
   else if(t.id==='saveCfg'){const bt=batch();bt.set(ref('cfg/geral'),{modo:S.cfg.modo,cmv:num($('#cfgCmv').value)||40,markup:num($('#cfgMk').value)||3},{merge:true});commit(bt,'Ajustes salvos.')}
-  else if(t.id==='saveCard'){const g=k=>$('#cd_'+k).value.trim();const card={whats:g('whats').replace(/\D/g,''),end:g('end'),horas:lerHoras(),horario:'',maps:g('maps'),pix:g('pix'),aviso:g('aviso'),aberto:$('#cd_aberto').checked};const bt=batch();bt.set(ref('cfg/geral'),{card},{merge:true});cardSujo=false;commit(bt,'Cardápio salvo. Em instantes aparece no site.')}
+  else if(t.id==='btZerar'&&S.dona){if($('#zConf').value.trim().toUpperCase()!=='ZERAR'){$('#zConf').classList.add('err');toast('Escreva ZERAR para confirmar.');return}zerarTudo($('#zEst').checked)}
+  else if(t.id==='lojaTg'){const ab=(S.cfg.card||{}).aberto!==false;const bt=batch();bt.set(ref('cfg/geral'),{card:{aberto:!ab}},{merge:true});commit(bt,ab?'Restaurante fechado: o cardápio não aceita pedidos.':'Restaurante aberto para pedidos.')}
+  else if(t.id==='saveCard'){const g=k=>$('#cd_'+k).value.trim();const card={whats:g('whats').replace(/\D/g,''),end:g('end'),horas:lerHoras(),horario:'',maps:g('maps'),pix:g('pix'),aviso:g('aviso'),ag:{on:$('#ag_on').checked,int:+$('#ag_int').value,ant:+$('#ag_ant').value,fim:+$('#ag_fim').value,dias:+$('#ag_dias').value}};const bt=batch();bt.set(ref('cfg/geral'),{card},{merge:true});cardSujo=false;commit(bt,'Cardápio salvo. Em instantes aparece no site.')}
   else if(d.hadd!=null){const ht=t.closest('.ht');t.insertAdjacentHTML('beforebegin','<span class="tp" data-k="1"><input type="time" data-ab value="11:00" aria-label="Abre"><em>às</em><input type="time" data-fe value="14:00" aria-label="Fecha"><button type="button" class="btn s x" data-hrm>Tirar</button></span>');t.remove()}
   else if(d.hrm!=null){const ht=t.closest('.ht');t.closest('.tp').remove();ht.querySelector('.fech').insertAdjacentHTML('beforebegin','<button type="button" class="btn s" data-hadd>+ 2º horário</button>')}
   else if(t.id==='hCopia'){const h=lerHoras(),pd=DORD.find(x=>h[x].on&&h[x].t.length),seg=pd!=null?h[pd]:null;if(!seg){toast('Ligue e preencha um dia primeiro.');return}const els=[...document.querySelectorAll('.hd')];const n={};DORD.forEach(x=>n[x]={on:h[x].on,t:seg.t.map(p=>({...p}))});document.querySelector('.hrs').outerHTML=horasEditor(n).replace(/<div class="row"[\s\S]*$/,'');toast('Horário copiado. Toque em Salvar.')}
