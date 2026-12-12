@@ -819,9 +819,10 @@ const btCfg=$('#atu');
 function marcaCfg(){btCfg.classList.toggle('on',view==='ajustes');btCfg.querySelector('.dot').hidden=!temNova;btCfg.title=temNova?'Configurações (tem versão nova do app)':'Configurações'}
 addEventListener('hashchange',()=>setTimeout(marcaCfg));marcaCfg();
 async function atualizar(b){if(b){b.disabled=true;b.textContent='Atualizando…'}
-  try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(e){}
-  try{await Promise.all(['./','index.html','app.js','config.js'].map(u=>fetch(u,{cache:'reload'})))}catch(e){}
-  location.reload()}
+  try{const rs=await navigator.serviceWorker?.getRegistrations();await Promise.all((rs||[]).map(r=>r.unregister()))}catch(e){}
+  try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
+  try{await Promise.all(['./','index.html','config.js','versao.json'].map(u=>fetch(u,{cache:'reload'})))}catch(e){}
+  location.replace(location.pathname+'?atualizado='+Date.now()+location.hash)}
 async function checaVersao(){try{const r=await fetch('versao.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
   const n=!!(j.v&&j.v!==VERSAO);if(n!==temNova){temNova=n;marcaCfg();if(view==='ajustes')rerender()}}catch(e){}}
 checaVersao();setInterval(checaVersao,3*60*1000);addEventListener('focus',checaVersao);
