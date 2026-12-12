@@ -202,11 +202,11 @@ function ingRow(it,n){const p=P(it.r),un=p?.un||'un',{showU,val}=qInput(it,un);
   <small class="muted" data-c>Custo: ${brl(itemCusto(it))}</small></div>`}
 function readIng(f){F.itens=[...f.querySelectorAll('.ing')].map(el=>{const r=el.querySelector('[data-k=r]').value,u=el.querySelector('[data-k=u]').value;return {r,u,q:r6(num(el.querySelector('[data-k=q]').value)*fac(u)),fc:num(el.querySelector('[data-k=fc]').value)||1,pesos:el.querySelector('[data-k=pesos]')?.value||''}})}
 function custoF(){if(F.tipo==='insumo'||!(F.itens||[]).filter(i=>i.r).length)return num(F.custo);return F.itens.reduce((s,it)=>s+itemCusto(it),0)/(num(F.rend)||1)}
-function sumBox(){const c=custoF(),v=num(F.venda),pc=pct(c,v),sg=sugerido(c),comRec=F.tipo!=='insumo'&&(F.itens||[]).some(i=>i.r);
+function sumBox(){const ins=F.tipo==='insumo',c=custoF(),v=ins?0:num(F.venda),pc=pct(c,v),sg=sugerido(c),comRec=F.tipo!=='insumo'&&(F.itens||[]).some(i=>i.r);
   return `${comRec?`<div class="l"><span>Custo total da receita</span><b>${brl(F.itens.reduce((s,it)=>s+itemCusto(it),0))}</b></div><div class="l"><span>Rende</span><b>${nf(num(F.rend)||1,2)} ${esc(F.un)}</b></div>`:''}
   <div class="l big"><span>Custo por ${F.tipo==='insumo'?esc(F.un):'unidade'}</span><span>${brl(c)}</span></div>
   ${v?`<div class="l"><span>Preço de venda</span><b>${brl(v)}</b></div><div class="l"><span>Custo representa</span><b class="${pctCls(pc)}">${nf(pc,1)}% do preço</b></div><div class="l"><span>Sobra por unidade (antes de outras despesas)</span><b>${brl(v-c)}</b></div>`:''}
-  ${c>0?`<div class="l"><span>Preço sugerido ${S.cfg.modo==='markup'?`(custo × ${nf(S.cfg.markup,2)})`:`(meta de ${nf(S.cfg.cmv,0)}%)`}</span><b>${brl(sg)}</b></div><div class="row"><button type="button" class="btn s" id="useSg">Usar preço sugerido</button></div>`:''}`}
+  ${c>0&&!ins?`<div class="l"><span>Preço sugerido ${S.cfg.modo==='markup'?`(custo × ${nf(S.cfg.markup,2)})`:`(meta de ${nf(S.cfg.cmv,0)}%)`}</span><b>${brl(sg)}</b></div><div class="row"><button type="button" class="btn s" id="useSg">Usar preço sugerido</button></div>`:''}`}
 function editProd(id,tipoNovo){
   const p=id?{...P(id)}:{nome:'',tipo:tipoNovo||'insumo',cat:'',un:'un',pago:'',qtdc:1,custo:0,estoque:0,min:0,venda:0,est:false};
   const r=id&&S.rec[id]?clean(S.rec[id]):{rend:1,porcao:'',modo:'',itens:[]};
@@ -219,7 +219,7 @@ function editProd(id,tipoNovo){
   ${t!=='kit'?`<label>Unidade de controle<select name="un">${['kg','L','un'].map(u=>`<option value="${u}" ${u===F.un?'selected':''}>${({kg:'Quilo (kg)',L:'Litro (L)',un:'Unidade (un)'})[u]}</option>`).join('')}</select></label>`:''}</div>
   ${t==='insumo'||(t==='acabado'&&!F.itens.some(i=>i.r))?`<div class="f2"><label>Paguei (R$)<input name="pago" inputmode="decimal" value="${num(F.pago??F.custo)?nf(num(F.pago??F.custo)):''}"></label><label>Por quantos ${esc(F.un)}<input name="qtdc" inputmode="decimal" value="${nf(num(F.qtdc)||1,3)}"></label></div>${t==='acabado'?'<p class="help">Use isto só se você compra pronto. Se você produz, preencha a ficha técnica abaixo.</p>':''}`:''}
   ${t!=='kit'?`<div class="f2"><label>Estoque atual (${esc(F.un)})<input name="estoque" inputmode="decimal" value="${nf(F.estoque,3)}"></label><label>Estoque mínimo (${esc(F.un)})<input name="min" inputmode="decimal" value="${nf(F.min,3)}"><small>Abaixo disso, avisa no Início.</small></label></div>`:''}
-  <label>Preço de venda (R$)<input name="venda" inputmode="decimal" value="${num(F.venda)?nf(F.venda):''}" placeholder="Vazio se não vende sozinho"></label>
+  ${t!=='insumo'?`<label>Preço de venda (R$)<input name="venda" inputmode="decimal" value="${num(F.venda)?nf(F.venda):''}" placeholder="Vazio se não vende sozinho"></label>`:''}
   ${t!=='insumo'?`<div class="grp" style="margin:4px 0 0">${t==='kit'?'Itens do kit':'Ficha técnica (conversão dos insumos)'}</div>
   <div class="f2"><label>${t==='kit'?'Rende (kits)':'Rende quantos '+esc(F.un)}<input name="rend" inputmode="decimal" value="${nf(num(F.rend)||1,3)}"><small>${t==='kit'?'Normalmente 1.':'Quanto do produto sai desta receita.'}</small></label><label>Tamanho da porção<input name="porcao" value="${esc(F.porcao)}" placeholder="Ex.: 150 g"></label></div>
   <p class="help">Quantidade limpa, pronta para usar. Fator de correção cobre perdas (casca, osso, gordura): 1 = sem perda.</p>
@@ -228,7 +228,7 @@ function editProd(id,tipoNovo){
   ${t==='acabado'?`<label>Modo de preparo (opcional)<textarea name="modo">${esc(F.modo)}</textarea></label>`:''}
   <label class="chk"><input type="checkbox" name="est" ${F.est?'checked':''}> Valores estimados (ainda não são os reais)</label>
   <div class="row"><button class="btn p" type="submit">Salvar</button>${id?`${t==='acabado'&&F.itens.some(i=>i.r)?'<button type="button" class="btn" id="goOP">Produzir</button>':''}<button type="button" class="btn" id="dupP">Duplicar</button><button class="btn x" type="button" id="delP">Excluir</button>`:''}</div>`};
-  const head=f=>{F.nome=f.nome.value;F.cat=f.cat.value;if(f.un)F.un=f.un.value;if(f.pago){F.pago=num(f.pago.value);F.qtdc=num(f.qtdc.value)||1}if(f.estoque){F.estoque=num(f.estoque.value);F.min=num(f.min.value)}F.venda=num(f.venda.value);if(f.rend){F.rend=num(f.rend.value)||1;F.porcao=f.porcao.value}if(f.modo)F.modo=f.modo.value;F.est=f.est.checked;if(F.pago!=null&&(F.tipo==='insumo'||!F.itens.some(i=>i.r)))F.custo=num(F.pago)/(num(F.qtdc)||1)};
+  const head=f=>{F.nome=f.nome.value;F.cat=f.cat.value;if(f.un)F.un=f.un.value;if(f.pago){F.pago=num(f.pago.value);F.qtdc=num(f.qtdc.value)||1}if(f.estoque){F.estoque=num(f.estoque.value);F.min=num(f.min.value)}F.venda=f.venda?num(f.venda.value):0;if(f.rend){F.rend=num(f.rend.value)||1;F.porcao=f.porcao.value}if(f.modo)F.modo=f.modo.value;F.est=f.est.checked;if(F.pago!=null&&(F.tipo==='insumo'||!F.itens.some(i=>i.r)))F.custo=num(F.pago)/(num(F.qtdc)||1)};
   const mount=f=>{
     const refresh=()=>{head(f);if(f.querySelector('#ings'))readIng(f);f.querySelectorAll('.ing').forEach((el,n)=>{el.querySelector('[data-c]').textContent='Custo: '+brl(itemCusto(F.itens[n]));const pm=el.querySelector('[data-pm]');if(pm)pm.textContent=pesoInfo(F.itens[n].pesos)});$('#sum').innerHTML=sumBox()};
     const redraw=()=>{refresh();f.innerHTML=body()};
@@ -245,7 +245,7 @@ function editProd(id,tipoNovo){
       else if(b.id==='delP'){const usado=lista(S.prod).filter(x=>(S.rec[x.id]?.itens||[]).some(i=>i.r===id));if(usado.length){toast('Usado em: '+usado.map(x=>x.nome).join(', ')+'. Tire de lá antes.');return}confirmBtn(b,()=>{const bt=batch();bt.delete(ref('produtos/'+id));bt.delete(ref('receitas/'+id));commit(bt,'Produto excluído.');dlg.close()})}});
     f.addEventListener('submit',e=>{e.preventDefault();refresh();if(!F.nome.trim()){f.nome.focus();toast('Dê um nome ao produto.');return}
       const k=F.id||newId('produtos');const comRec=F.tipo!=='insumo'&&F.itens.some(i=>i.r);
-      const pd={id:k,nome:F.nome.trim(),tipo:F.tipo,cat:F.cat.trim(),un:F.tipo==='kit'?'un':F.un,pago:num(F.pago),qtdc:num(F.qtdc)||1,custo:comRec?r2(custoF()*1e4)/1e4:num(F.custo),estoque:F.tipo==='kit'?0:num(F.estoque),min:F.tipo==='kit'?0:num(F.min),venda:num(F.venda),est:!!F.est};
+      const pd={id:k,nome:F.nome.trim(),tipo:F.tipo,cat:F.cat.trim(),un:F.tipo==='kit'?'un':F.un,pago:num(F.pago),qtdc:num(F.qtdc)||1,custo:comRec?r2(custoF()*1e4)/1e4:num(F.custo),estoque:F.tipo==='kit'?0:num(F.estoque),min:F.tipo==='kit'?0:num(F.min),venda:F.tipo==='insumo'?0:num(F.venda),est:!!F.est};
       const bt=batch();bSet(bt,'produtos/'+k,pd);
       if(F.tipo!=='insumo')bSet(bt,'receitas/'+k,{id:k,rend:num(F.rend)||1,porcao:F.porcao||'',modo:F.modo||'',itens:F.itens.filter(i=>i.r)});else if(S.rec[k])bt.delete(ref('receitas/'+k));
       commit(bt,'Produto salvo.');dlg.close()});
