@@ -66,7 +66,7 @@ const entSel=()=>(info.ens||[]).find(e=>e.id===cli.ent);
 const precisaEnd=()=>false;
 const FPG=[['debito','Cartão de débito',/d[eé]bito/i],['credito','Cartão de crédito',/cr[eé]dito/i],['dinheiro','Dinheiro',/dinheiro/i],['pix','Pix',/pix/i]];
 const BAND=['Visa','Mastercard','Elo','Hipercard','American Express','Outra'];
-const pgId=k=>{const f=FPG.find(x=>x[0]===k);return (info.pgs||[]).find(p=>f&&f[2].test(p.nome))?.id||''};
+const pgId=k=>{const f=FPG.find(x=>x[0]===k);if(!f)return '';const c=(info.pgs||[]).filter(p=>f[2].test(p.nome)&&!/food|app|parcel/i.test(p.nome));const sc=p=>(p.band&&p.band===cli.band?4:0)+(!p.band?2:0)+(/cart[aã]o|^d[eé]bito|^cr[eé]dito|^dinheiro|^pix/i.test(p.nome)?1:0);return c.sort((a,b)=>sc(b)-sc(a))[0]?.id||''};
 const pgNome=()=>{const f=FPG.find(x=>x[0]===cli.pgk);if(!f)return '';return f[1]+(/debito|credito/.test(cli.pgk)&&cli.band?' – '+cli.band:'')};
 const entRet=()=>(info.ens||[]).find(e=>/retir|balc|busca/i.test(e.nome));
 const hm=x=>x.replace(':','h');
