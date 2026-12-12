@@ -76,7 +76,7 @@ const ICON={inicio:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',vendas:'<path d="
 const TABS=[['inicio','Início'],['vendas','Vendas'],['produtos','Produtos'],['producao','Estoque e produção'],['compras','Compras'],['financeiro','Financeiro'],['cadastros','Cadastros']];
 const short={producao:'Estoque'};
 function renderTabs(){$('#tabs').innerHTML=TABS.map(([k,n])=>`<a href="#${k}" class="${view===k?'on':''}" ${view===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ICON[k]}</svg><span class="lg">${n}</span><span class="sm">${short[k]||n}</span></a>`).join('')}
-function route(){const h=location.hash.slice(1);view=TABS.some(t=>t[0]===h)||h==='ajustes'?h:'inicio';filtro.q='';render();scrollTo(0,0)}
+function route(){const h=location.hash.slice(1);view=TABS.some(t=>t[0]===h)?h:h.split('/')[0]==='ajustes'?'ajustes':'inicio';filtro.q='';render();scrollTo(0,0)}
 addEventListener('hashchange',route);
 
 /* ================= telas ================= */
@@ -175,30 +175,77 @@ const aparencia=()=>({tema:localStorage.getItem('sj-tema')||'auto',fundo:localSt
 function aplicaAparencia(){const a=aparencia(),r=document.documentElement;if(a.tema==='auto')r.removeAttribute('data-theme');else r.dataset.theme=a.tema;r.style.setProperty('--bgl',a.fundo);r.style.setProperty('--accl',a.dest)}
 aplicaAparencia();
 const cores=(lst,atual,k)=>`<div class="cores">${lst.map(([c,n])=>`<button type="button" class="cor ${c===atual?'on':''}" style="background:${c}" data-cor="${k}" data-v="${c}" title="${n}" aria-label="${n}"></button>`).join('')}<label class="muted" style="display:flex;align-items:center;gap:8px;margin:0">Outra cor <input type="color" data-corlivre="${k}" value="${atual}"></label></div>`;
-function vAjustes(){const c=S.cfg,a=aparencia(),ids=S.ideias||[];return hero('Configurações','Atualização do app, aparência, ideias de melhoria, preço sugerido e equipe.')+`<div class="wrap">
-  <h2>Atualizar o app</h2>
-  <p>${temNova?'<b>Tem uma versão nova do app.</b> Clique em atualizar para usar.':'Você está usando a versão mais nova. Se algo parecer desatualizado, clique em atualizar mesmo assim.'}</p>
-  <div class="row"><button class="btn ${temNova?'p':''}" id="btAtualizar">Atualizar agora</button></div>
-  <h2>Aparência</h2><p class="muted">Vale só para este aparelho. Cada pessoa pode deixar do seu jeito.</p>
-  <div class="seg">${[['auto','Automático'],['light','Claro'],['dark','Escuro']].map(([k,n])=>`<button type="button" data-tema="${k}" class="${a.tema===k?'on':''}">${n}</button>`).join('')}</div>
-  <p class="help" style="margin-top:6px">Automático segue o modo claro ou escuro do computador.</p>
-  <div class="grp">Cor de fundo</div>${cores(FUNDOS,a.fundo,'fundo')}
-  <p class="help">No modo escuro o fundo fica sempre escuro.</p>
-  <div class="grp">Cor dos botões principais</div>${cores(DESTAQUES,a.dest,'dest')}
-  <div class="row" style="margin-top:12px"><button type="button" class="btn s" id="apPadrao">Voltar ao padrão</button></div>
-  <h2>Ideias de melhoria</h2><p class="muted">Anote aqui o que pode melhorar no app ou no restaurante. Todo mundo da equipe vê.</p>
-  <textarea id="ideiaTxt" rows="3" placeholder="Ex.: mostrar o total vendido na semana" style="width:100%"></textarea>
-  <div class="row" style="margin-top:8px"><button class="btn p" id="addIdeia">Salvar ideia</button></div>
-  <div class="list" style="margin-top:12px">${ids.map(i=>`<div class="card"><div class="t"><span style="${i.feita?'text-decoration:line-through;color:var(--soft)':''}">${esc(i.texto)}</span><span class="row" style="flex:none"><button class="btn s" data-ideiaok="${esc(i.id)}">${i.feita?'Reabrir':'Feita'}</button><button class="btn s x" data-ideiadel="${esc(i.id)}">Apagar</button></span></div><small class="muted">${esc(i.porNome||i.por||'')} · ${brDia(i.dia)}${i.feita?' · feita':''}</small></div>`).join('')||'<div class="empty">Nenhuma ideia anotada ainda.</div>'}</div>
-  <h2>Preço sugerido</h2>
+const SUBS={atualizar:['Atualizar o app','Carregar a versão mais nova','<path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/>'],
+  cores:['Aparência','Tema claro ou escuro e cores','<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 000 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0022 9.8C22 5.5 17.5 2 12 2z"/>'],
+  duvidas:['Dúvidas','Como usar cada parte do app','<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01"/>'],
+  preco:['Preço sugerido','Meta de custo ou multiplicador','<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L2 12V2h10l8.6 8.6a2 2 0 010 2.8z"/><circle cx="7" cy="7" r="1.5"/>'],
+  equipe:['Equipe','Quem pode usar o app','<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8"/>'],
+  ideias:['Ideias de melhoria','Anote sugestões para depois','<path d="M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/>']};
+const ic=(d,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const DUV=[
+ ['Primeiros passos',[
+  ['Por onde eu começo?','Siga esta ordem: <b>1.</b> Em <a href="#cadastros">Cadastros</a>, cadastre as formas de pagamento, as formas de entrega, os tipos de venda e os fornecedores. <b>2.</b> Em <a href="#produtos">Produtos</a>, cadastre primeiro os insumos, depois os produtos acabados (com a ficha técnica) e por último os kits. <b>3.</b> Lance as compras e as produções. <b>4.</b> Comece a registrar os pedidos de venda.'],
+  ['O que aparece na tela Início?','Um resumo do dia: quanto foi vendido hoje, contas vencidas, contas a pagar nos próximos 7 dias, valores a receber, itens com estoque baixo e produtos com custo alto. Dali você também abre um pedido, uma compra ou uma produção.'],
+  ['Os dados ficam salvos onde?','Na internet (nuvem), de graça. Tudo o que uma pessoa lança aparece para as outras da equipe em poucos segundos. Lá em cima aparece "Salvo na nuvem" quando está tudo gravado.'],
+  ['E se a internet cair?','Você pode continuar usando. O app guarda o que foi feito e envia sozinho quando a internet voltar. Enquanto isso aparece "Sem conexão" ou "Salvando…".']]],
+ ['Produtos e ficha técnica',[
+  ['Qual a diferença entre insumo, produto acabado e kit?','<b>Insumo</b> é o que você compra para usar na produção: carne, arroz, alho, embalagem. <b>Produto acabado</b> é o que sai da produção (espeto montado, arroz pronto) ou algo que você compra pronto para revender (refrigerante). <b>Kit</b> é uma combinação vendida junto, como a jantinha. O kit não tem estoque próprio: quando você vende, sai do estoque de cada item dele.'],
+  ['Como cadastro um insumo?','Em Produtos, toque em "Novo produto" e escolha Insumo. Preencha o nome, a unidade (quilo, litro ou unidade) e quanto você pagou por qual quantidade. Exemplo: paguei R$ 52 por 1 kg. O app calcula o custo sozinho. Insumo não tem preço de venda.'],
+  ['Como monto a ficha técnica de um produto?','Ao cadastrar um produto acabado, preencha a ficha técnica: quais insumos entram e quanto de cada um, e quanto a receita rende. O app soma o custo e mostra o custo por unidade e o preço sugerido.'],
+  ['O que é o fator de correção?','É a perda na limpeza do alimento (casca, osso, gordura). Use 1 quando não há perda. Se de 1,1 kg de carne sobra 1 kg limpo, o fator é 1,1. O app usa isso para calcular o custo certo.'],
+  ['Pesei várias unidades com pesos diferentes. Como faço?','Na linha do insumo da ficha técnica, abra "Pesei várias unidades" e digite os pesos separados por vírgula, por exemplo: 173, 158, 186. O app calcula o peso médio e usa esse valor no custo.'],
+  ['O que significa "estimativa"?','É uma marca para valores que ainda não são os reais. Marque a caixa "Valores estimados" quando estiver chutando um preço ou quantidade, e desmarque quando tiver o valor certo.']]],
+ ['Estoque e produção',[
+  ['Como funciona a ordem de produção?','Em <a href="#producao">Estoque e produção</a>, toque em "Ordem de produção", escolha o produto e quanto vai produzir. O app tira os insumos do estoque, conforme a ficha técnica, e soma no estoque do produto acabado.'],
+  ['Como registro uma perda?','Em Estoque e produção, toque em "Perda ou estrago", escolha o item e a quantidade. Sai do estoque e fica registrado.'],
+  ['Como faço a contagem do estoque?','Em Estoque e produção, toque em "Contagem do estoque" e digite o que tem de verdade em cada item. O app ajusta o estoque para esses números.'],
+  ['Lancei algo errado. E agora?','Nos últimos movimentos, use o botão "Desfazer" na produção, na perda ou na contagem. Pedidos podem ser cancelados, e o estoque volta.'],
+  ['Para que serve o estoque mínimo?','Quando o estoque fica abaixo desse número, o item aparece em "Estoque baixo" na tela Início, com um botão para comprar ou produzir e outro para copiar a lista de compras.']]],
+ ['Compras e financeiro',[
+  ['Como lanço uma compra?','Em <a href="#compras">Compras</a>, toque em "Nova compra", escolha o fornecedor, os itens, a quantidade e o valor. O estoque aumenta na hora. Se marcar "atualizar custo", o custo do produto passa a ser o preço desta compra.'],
+  ['A compra gera conta a pagar?','Sim. Se você pagou na hora, nada fica em aberto. Se for a prazo, escolha o número de parcelas: o app cria uma conta a pagar por mês em <a href="#financeiro">Financeiro</a>.'],
+  ['Como marco uma conta como paga ou recebida?','Em Financeiro, toque em "Marcar como paga" (ou "recebida"). Se errar, use "Desfazer pagamento". Você também pode lançar contas avulsas, como aluguel e luz.']]],
+ ['Vendas',[
+  ['Como faço um pedido de venda?','Em <a href="#vendas">Vendas</a>, toque em "Novo pedido". Escolha o cliente (opcional), os produtos, o tipo de venda, a forma de entrega e a de pagamento, e o desconto se houver. Ao salvar, o estoque baixa e o app cria a conta a receber.'],
+  ['Como funciona a taxa do cartão?','Em Cadastros, cada forma de pagamento tem a taxa (%) e em quantos dias o dinheiro cai. O app desconta a taxa no valor a receber e coloca o vencimento certo. Com 0 dias (dinheiro ou Pix), a conta já entra como recebida.'],
+  ['Como cancelo um pedido?','Abra o pedido em Vendas e toque em cancelar. O estoque volta e a conta a receber é apagada.']]],
+ ['Equipe e aplicativo',[
+  ['Como coloco outra pessoa para usar?','Em Configurações › <a href="#ajustes/equipe">Equipe</a>, digite o e-mail Google da pessoa e toque em "Liberar acesso". Ela entra no mesmo endereço do app com a conta Google dela. Só a dona pode liberar.'],
+  ['Como instalo no computador?','Abra o app no Chrome ou no Edge. Aparece o botão "Instalar no computador" no menu. Depois disso, o app ganha um ícone como um programa.'],
+  ['Como sei que tem versão nova?','O botão de Configurações ganha uma bolinha vermelha. Abra <a href="#ajustes/atualizar">Atualizar o app</a> e toque em "Atualizar agora".'],
+  ['O que é o preço sugerido?','É o preço que o app recomenda a partir do custo. Você escolhe a regra em <a href="#ajustes/preco">Preço sugerido</a>: meta de custo (por exemplo, o custo ser no máximo 40% do preço) ou multiplicar o custo (por exemplo, custo × 3).']]]];
+function vDuvidas(){const t=(filtro.dq||'').trim().toLowerCase();const sem=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  const grupos=DUV.map(([g,qs])=>[g,qs.filter(([q,a])=>!t||sem(q+' '+a.replace(/<[^>]+>/g,'')).includes(sem(t)))]).filter(([,qs])=>qs.length);
+  return `<input id="dq" class="search" type="search" placeholder="Buscar dúvida. Ex.: parcela, kit, perda" aria-label="Buscar dúvida" value="${esc(filtro.dq||'')}">
+  <div id="dlst">${grupos.length?grupos.map(([g,qs])=>`<div class="grp">${g}</div><div class="faq">${qs.map(([q,a])=>`<details${t?' open':''}><summary>${q}</summary><div class="ans">${a}</div></details>`).join('')}</div>`).join(''):'<div class="empty">Nada encontrado. Tente outra palavra.</div>'}</div>`}
+function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=aparencia(),ids=S.ideias||[];
+  if(!SUBS[sub])return hero('Configurações','Atualize o app, deixe com a sua cara e tire dúvidas.')+`<div class="wrap"><div class="tiles">${Object.entries(SUBS).map(([k,[n,d,i]])=>`<a class="tile" href="#ajustes/${k}"><span class="ti">${ic(i,22)}</span><span><b>${n}${k==='atualizar'&&temNova?' <i class="pill">nova versão</i>':''}</b><small>${d}</small></span><span class="chev">${ic('<path d="M9 6l6 6-6 6"/>',18)}</span></a>`).join('')}</div>
+  <div class="conta"><span>Conectada como <b>${esc(S.email)}</b></span><button class="btn s" id="sair">Sair</button></div></div>`;
+  const [n,d]=SUBS[sub];
+  const back=`<a class="voltar" href="#ajustes">${ic('<path d="M15 6l-6 6 6 6"/>',16)} Configurações</a>`;
+  const corpo={
+   atualizar:()=>`<div class="panel"><div class="st ${temNova?'novo':''}"><span class="ti">${ic(SUBS.atualizar[2],22)}</span><div><b>${temNova?'Tem uma versão nova do app':'Você está na versão mais nova'}</b><small>${temNova?'Toque em atualizar para começar a usar as novidades.':'Se algo parecer desatualizado, pode atualizar mesmo assim.'}</small></div></div>
+    <div class="row" style="margin-top:16px"><button class="btn p" id="btAtualizar">Atualizar agora</button></div>
+    <p class="help" style="margin-top:12px">Quando sair uma versão nova, o botão de Configurações ganha uma bolinha vermelha.</p></div>`,
+   cores:()=>`<div class="panel"><h3>Tema</h3><div class="seg">${[['auto','Automático'],['light','Claro'],['dark','Escuro']].map(([k,n])=>`<button type="button" data-tema="${k}" class="${a.tema===k?'on':''}">${n}</button>`).join('')}</div>
+    <p class="help" style="margin-top:8px">Automático segue o modo claro ou escuro do computador.</p></div>
+    <div class="panel"><h3>Cor de fundo</h3>${cores(FUNDOS,a.fundo,'fundo')}<p class="help" style="margin-top:10px">No tema escuro o fundo fica sempre escuro.</p></div>
+    <div class="panel"><h3>Cor de destaque</h3><p class="help">Usada nos botões principais e no item escolhido do menu.</p>${cores(DESTAQUES,a.dest,'dest')}</div>
+    <div class="row"><button type="button" class="btn" id="apPadrao">Voltar ao padrão</button><span class="help">Vale só para este aparelho. Cada pessoa pode deixar do seu jeito.</span></div>`,
+   duvidas:vDuvidas,
+   preco:()=>`<div class="panel"><p class="muted">O app usa esta regra para sugerir o preço de venda dos produtos acabados e kits.</p>
   <div class="seg"><button data-modo="cmv" class="${c.modo!=='markup'?'on':''}">Meta de custo (%)</button><button data-modo="markup" class="${c.modo==='markup'?'on':''}">Multiplicar o custo</button></div>
   <div class="f2" style="margin-top:12px"><label>Meta de custo (%)<input id="cfgCmv" inputmode="decimal" value="${nf(c.cmv,1)}"><small>O custo deve ser no máximo esta parte do preço. Referência geral: 30% a 40%.</small></label>
   <label>Multiplicador<input id="cfgMk" inputmode="decimal" value="${nf(c.markup,2)}"><small>Preço = custo × este número.</small></label></div>
-  <div class="row" style="margin-top:12px"><button class="btn p" id="saveCfg">Salvar preço sugerido</button></div>
-  <h2>Equipe</h2><p>Todas as pessoas liberadas aqui veem e alteram os mesmos dados. Cada uma entra com a própria conta Google.</p>
+  <div class="row" style="margin-top:12px"><button class="btn p" id="saveCfg">Salvar preço sugerido</button></div></div>`,
+   equipe:()=>`<div class="panel"><p>Todas as pessoas liberadas aqui veem e alteram os mesmos dados. Cada uma entra com a própria conta Google.</p>
   ${S.dona?`<div class="list">${S.acesso.map(e=>`<div class="card"><div class="t"><span>${esc(e)}</span><button class="btn s x" data-rmail="${esc(e)}">Tirar acesso</button></div></div>`).join('')||'<div class="empty">Ninguém liberado ainda além de você.</div>'}</div>
-  <div class="row" style="margin-top:10px"><input id="novoEmail" type="email" placeholder="email@gmail.com" style="flex:1 1 220px" aria-label="E-mail para liberar"><button class="btn p" id="addMail">Liberar acesso</button></div>`:'<p class="muted">Só a dona pode liberar ou tirar acessos.</p>'}
-  <p class="muted" style="margin-top:18px">Conectada como ${esc(S.email)}. <button class="btn s" id="sair">Sair</button></p></div>`}
+  <div class="row" style="margin-top:10px"><input id="novoEmail" type="email" placeholder="email@gmail.com" style="flex:1 1 220px" aria-label="E-mail para liberar"><button class="btn p" id="addMail">Liberar acesso</button></div>`:'<p class="muted">Só a dona pode liberar ou tirar acessos.</p>'}</div>`,
+   ideias:()=>`<div class="panel"><p class="muted" style="margin-top:0">Anote aqui o que pode melhorar no app ou no restaurante. Todo mundo da equipe vê.</p>
+    <textarea id="ideiaTxt" rows="3" placeholder="Ex.: mostrar o total vendido na semana"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn p" id="addIdeia">Salvar ideia</button></div></div>
+    <div class="list">${ids.map(i=>`<div class="card"><div class="t"><span style="${i.feita?'text-decoration:line-through;color:var(--soft)':''}">${esc(i.texto)}</span><span class="row" style="flex:none"><button class="btn s" data-ideiaok="${esc(i.id)}">${i.feita?'Reabrir':'Feita'}</button><button class="btn s x" data-ideiadel="${esc(i.id)}">Apagar</button></span></div><small class="muted">${esc(i.porNome||i.por||'')} · ${brDia(i.dia)}${i.feita?' · feita':''}</small></div>`).join('')||'<div class="empty">Nenhuma ideia anotada ainda.</div>'}</div>`};
+  return `<div class="hero"><div class="wrap">${back}<h1>${n}</h1><p>${d}</p></div></div><div class="wrap sub">${corpo[sub]()}</div>`}
 
 /* ================= diálogos ================= */
 const dlg=$('#dlg');
@@ -390,7 +437,7 @@ function editCad(c,id){const def=CADS[c],x=id?S.cad[c][id]:{};
     const dx=f.querySelector('#delX');if(dx)dx.addEventListener('click',()=>confirmBtn(dx,()=>{const bt=batch();bt.delete(ref(c+'/'+id));commit(bt,'Excluído.');dlg.close()}))})}
 
 /* ================= cliques gerais ================= */
-document.addEventListener('input',e=>{if(e.target.id==='q'&&view==='produtos'){filtro.q=e.target.value;$('#lst').innerHTML=listaProd()}});
+document.addEventListener('input',e=>{if(e.target.id==='q'&&view==='produtos'){filtro.q=e.target.value;$('#lst').innerHTML=listaProd()}if(e.target.id==='dq'){filtro.dq=e.target.value;const t=document.createElement('div');t.innerHTML=vDuvidas();$('#dlst').replaceWith(t.querySelector('#dlst'))}});
 document.addEventListener('change',e=>{if(e.target.id==='diaV'){filtro.dia=e.target.value||hoje();render()}});
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;if(dlg.contains(t)){if(!(d.pagar||d.reabrir))return;dlg.close()}
@@ -421,7 +468,7 @@ function telaLogin(msg){S.on=false;$('#tabs').style.display='none';$('#atu').sty
   $('#login').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){if(e.code==='auth/popup-blocked')toast('O navegador bloqueou a janela de login. Permita janelas pop-up para este site e tente de novo.');else if(e.code==='auth/operation-not-supported-in-this-environment')signInWithRedirect(auth,new GoogleAuthProvider());else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('Não foi possível entrar. Tente de novo.')}};$('#sync').textContent='Desconectada'}
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let timer,rt=0;
-function rerender(){if(!S.on)return;cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{const a=document.activeElement;if(a&&(a.id==='novoEmail'||a.id==='ideiaTxt'||a.id==='cfgCmv'||a.id==='cfgMk'))return;if(view==='produtos'&&a&&a.id==='q'){$('#lst').innerHTML=listaProd();return}render()})}
+function rerender(){if(!S.on)return;cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{const a=document.activeElement;if(a&&(a.id==='novoEmail'||a.id==='ideiaTxt'||a.id==='dq'||a.id==='cfgCmv'||a.id==='cfgMk'))return;if(view==='produtos'&&a&&a.id==='q'){$('#lst').innerHTML=listaProd();return}render()})}
 renderTabs();
 onAuthStateChanged(auth,async u=>{
   unsubs.forEach(x=>x());unsubs=[];S.ready=false;
@@ -475,3 +522,6 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   else if(t.dataset.ideiadel){const id=t.dataset.ideiadel;confirmBtn(t,()=>{const bt=batch();bt.delete(ref('ideias/'+id));commit(bt,'Ideia apagada.')})}
 });
 document.addEventListener('change',e=>{const k=e.target.dataset?.corlivre;if(k){localStorage.setItem('sj-'+k,e.target.value);aplicaAparencia();render()}});
+
+/* bolinha de status da nuvem */
+{const sy=$('#sync');const f=()=>{const t=sy.textContent;sy.className=/Salvo/.test(t)?'ok':/Sem|Descon/.test(t)?'off':'wait'};new MutationObserver(f).observe(sy,{childList:true,characterData:true,subtree:true});f()}
