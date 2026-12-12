@@ -31,7 +31,9 @@ const CADS={
   fornecedores:{t:'Fornecedores',s:'fornecedor',f:[['nome','Nome (Fantasia)'],['razao','Razão social'],['tel','Telefone / WhatsApp','tel'],['doc','CNPJ ou CPF','doc'],['obs','Observação']]},
   pagamentos:{t:'Formas de pagamento',s:'forma de pagamento',f:[['nome','Forma de pagamento','sel','','FORMAS'],['taxa','Taxa da maquininha (%)','n'],['dias','Prazo para receber (dias; 0 = recebe na hora)','n']]},
   entregas:{t:'Formas de entrega',s:'forma de entrega',f:[['nome','Nome'],['taxa','Taxa cobrada do cliente (R$)','n']]},
-  tiposvenda:{t:'Tipos de venda',s:'tipo de venda',f:[['nome','Nome']]}
+  tiposvenda:{t:'Tipos de venda',s:'tipo de venda',f:[['nome','Nome']]},
+  categorias:{t:'Categorias de produto',s:'categoria',f:[['nome','Nome'],['tipo','Usada em','tipoprod']]},
+  tiposdespesa:{t:'Tipos de despesa',s:'tipo de despesa',f:[['nome','Nome']]}
 };
 const adm=()=>S.dona||S.nivel==='total';
 const NIVEIS={total:['Total','Vê e mexe em tudo, inclusive custos, financeiro, relatórios e equipe.'],func:['Funcionário','Faz pedidos, produção, perdas, contagem e cadastra clientes. Não vê custos, financeiro, compras, relatórios nem equipe.']};
@@ -175,7 +177,7 @@ function vFinanceiro(){const ct=filtro.ctipo,rc=ct==='receber';const all=Object.
   ${!rc&&totCat?`<h2>Gastos deste mês por tipo</h2><p class="muted" style="margin-top:-4px">Pagos e a pagar com vencimento neste mês. Total: <b>${brl(totCat)}</b></p>${Object.entries(porCat).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<div class="hb"><span>${esc(n)}</span><div class="bar"><i style="width:${v/totCat*100}%"></i></div><b>${brl(v)}</b></div>`).join('')}`:''}</div>`}
 
 /* ---- cadastros ---- */
-function vCadastros(){return hero('Cadastros','Clientes, fornecedores, formas de pagamento, formas de entrega e tipos de venda.')+`<div class="wrap">${Object.entries(CADS).map(([k,c])=>`<h2>${c.t}</h2><div class="list">${lista(S.cad[k]).map(x=>`<button class="card" ${adm()||k==='clientes'?`data-cad="${k}" data-id="${esc(x.id)}"`:'type="button" style="cursor:default"'}><div class="t"><strong>${esc(x.nome)}</strong>${x.taxa!=null&&x.taxa!==''?`<span class="muted">${k==='pagamentos'?nf(x.taxa,2)+'%':brl(x.taxa)}</span>`:''}</div>${(()=>{const t=[x.razao,x.tel,k==='clientes'?endCli(x):'',x.doc].filter(Boolean).join(' · ');return t?`<small class="muted">${esc(t)}</small>`:''})()}</button>`).join('')||'<div class="empty">Nenhum cadastro.</div>'}</div>${adm()||k==='clientes'?`<div class="row" style="margin-top:8px"><button class="btn s" data-cad="${k}">+ Adicionar</button></div>`:''}`).join('')}</div>`}
+function vCadastros(){return hero('Cadastros','Tudo o que aparece nas listas do app é cadastrado aqui: clientes, fornecedores, formas de pagamento e de entrega, tipos de venda, categorias de produto e tipos de despesa.')+`<div class="wrap">${Object.entries(CADS).map(([k,c])=>`<h2>${c.t}</h2><div class="list">${lista(S.cad[k]).map(x=>`<button class="card" ${adm()||k==='clientes'?`data-cad="${k}" data-id="${esc(x.id)}"`:'type="button" style="cursor:default"'}><div class="t"><strong>${esc(x.nome)}</strong>${x.taxa!=null&&x.taxa!==''?`<span class="muted">${k==='pagamentos'?nf(x.taxa,2)+'%':brl(x.taxa)}</span>`:''}</div>${(()=>{const t=[x.razao,x.tel,k==='clientes'?endCli(x):'',x.doc,k==='categorias'?TIPOP[x.tipo]:''].filter(Boolean).join(' · ');return t?`<small class="muted">${esc(t)}</small>`:''})()}</button>`).join('')||'<div class="empty">Nenhum cadastro.</div>'}</div>${adm()||k==='clientes'?`<div class="row" style="margin-top:8px"><button class="btn s" data-cad="${k}">+ Adicionar</button></div>`:''}`).join('')}</div>`}
 
 /* ---- ajustes ---- */
 const FUNDOS=[['#f5f5f3','Cinza claro (padrão)'],['#faf4e8','Creme (da logo)'],['#ffffff','Branco'],['#f6f1e7','Bege'],['#eef3f8','Azul claro'],['#eef5ee','Verde claro'],['#f8eeee','Rosa claro']];
@@ -366,7 +368,7 @@ function editProd(id,tipoNovo){
   <div class="seg">${['insumo','acabado','kit'].map(k=>`<button type="button" data-tp="${k}" class="${t===k?'on':''}">${TIPOP[k]}</button>`).join('')}</div>
   <p class="help">${{insumo:'Insumo: o que você compra para usar na produção (carne, arroz, embalagem).',acabado:'Produto acabado: o que você produz a partir dos insumos (espeto montado, arroz pronto) ou compra pronto para revender (refrigerante). Tem estoque.',kit:'Kit: combinação vendida junto, como a jantinha. Não tem estoque próprio; na venda, sai do estoque de cada item.'}[t]}</p>
   <label>Nome<input name="nome" required value="${esc(F.nome)}" placeholder="Ex.: ${t==='insumo'?'Alcatra':t==='acabado'?'Espeto de medalhão':'Jantinha simples'}"></label>
-  <div class="f2"><label>Categoria<input name="cat" required list="cats" value="${esc(F.cat||'')}"><datalist id="cats">${CAT[t].map(c=>`<option>${c}</option>`).join('')}</datalist></label>
+  <div class="f2"><label>Categoria<select name="cat" required>${optsLista(lista(S.cad.categorias).filter(c=>c.tipo===t).map(c=>c.nome),F.cat)}</select><small><a href="#cadastros" data-close>Cadastrar categoria</a></small></label>
   ${t!=='kit'?`<label>Unidade de controle<select name="un">${['kg','L','un'].map(u=>`<option value="${u}" ${u===F.un?'selected':''}>${({kg:'Quilo (kg)',L:'Litro (L)',un:'Unidade (un)'})[u]}</option>`).join('')}</select></label>`:''}</div>
   ${t==='insumo'||(t==='acabado'&&!F.itens.some(i=>i.r))?`<div class="f2"><label>Paguei (R$)<input name="pago" ${t==='insumo'?'required':''} inputmode="decimal" value="${num(F.pago??F.custo)?nf(num(F.pago??F.custo)):''}"></label><label>Por quantos ${esc(F.un)}<input name="qtdc" required inputmode="decimal" value="${nf(num(F.qtdc)||1,3)}"></label></div>${t==='acabado'?'<p class="help">Use isto só se você compra pronto. Se você produz, preencha a ficha técnica abaixo.</p>':''}`:''}
   ${t!=='kit'?`<div class="f2"><label>Estoque atual (${esc(F.un)})<input name="estoque" inputmode="decimal" value="${nf(F.estoque,3)}"></label><label>Estoque mínimo (${esc(F.un)})<input name="min" inputmode="decimal" value="${nf(F.min,3)}"><small>Abaixo disso, avisa no Início.</small></label></div>`:''}
@@ -437,7 +439,7 @@ function openCompra(pre){let itens=[{r:pre||'',q:0,u:'',v:0}];const forn=lista(S
   <label class="chk"><input type="checkbox" name="up" checked> Atualizar o custo dos produtos com os preços desta compra</label>
   <div class="grp" style="margin:0">Pagamento</div>
   <div class="seg"><button type="button" data-pg="prazo" class="on">A prazo (gera contas a pagar)</button><button type="button" data-pg="vista">Paga na hora</button></div>
-  <label>Forma de pagamento<select name="forma" required>${optsF('','Escolha…')}</select></label>
+  <label>Forma de pagamento<select name="forma" required>${optsLista(formasCad(),'')}</select><small><a href="#cadastros" data-close>Cadastrar forma de pagamento</a></small></label>
   <div class="f2" id="prz"><label>1º vencimento<input type="date" name="venc" value="${addMes(hoje(),1)}"></label><label>Parcelas (mensais)<input name="parc" inputmode="numeric" value="1"></label></div>
   <div class="sum" id="tot"></div>
   <div class="row"><button class="btn p" type="submit">Salvar compra</button></div>`,f=>{
@@ -473,10 +475,10 @@ const catConta=c=>c.cat||(c.compra?'Compras de mercadoria':tipoC(c)==='pagar'?'O
 function editConta(id){const c=id?{...S.contas[id]}:{tipo:filtro.ctipo,desc:'',cat:'',fornecedor:'',cliente:'',valor:'',venc:hoje()};let tp=tipoC(c);
   const usadas=[...new Set([...CATD,...Object.values(S.contas).map(x=>x.cat).filter(Boolean)])];
   const body=()=>`<div class="seg"><button type="button" data-tc="pagar" class="${tp==='pagar'?'on':''}">Despesa (a pagar)</button><button type="button" data-tc="receber" class="${tp==='receber'?'on':''}">A receber</button></div>
-  ${tp==='pagar'?`<p class="help">Use para gastos que não entram no estoque: carvão, gás, aluguel, luz, funcionários.</p><label>Tipo de despesa<input name="cat" required list="catd" value="${esc(c.cat||'')}" placeholder="Ex.: Carvão"><datalist id="catd">${usadas.map(x=>`<option>${esc(x)}</option>`).join('')}</datalist><small>Escolha da lista ou escreva um novo.</small></label>`:''}
+  ${tp==='pagar'?`<p class="help">Use para gastos que não entram no estoque: carvão, gás, aluguel, luz, funcionários.</p><label>Tipo de despesa<select name="cat" required>${optsLista(lista(S.cad.tiposdespesa).map(x=>x.nome),c.cat)}</select><small><a href="#cadastros" data-close>Cadastrar tipo de despesa</a></small></label>`:''}
   <label>Descrição${tp==='pagar'?' (opcional)':''}<input name="desc" ${tp==='receber'?'required':''} value="${esc(c.desc)}" placeholder="${tp==='pagar'?'Ex.: 3 sacos de 5 kg':'Ex.: Encomenda de evento'}"></label>
   <div class="f2"><label>Valor (R$)<input name="valor" required inputmode="decimal" value="${c.valor?nf(c.valor):''}"></label><label>${tp==='pagar'?'Vencimento ou data do gasto':'Vencimento'}<input type="date" name="venc" required value="${esc(c.venc)}"></label></div>
-  ${tp==='pagar'?`<div class="f2"><label>Fornecedor (opcional)<select name="quem">${opts(lista(S.cad.fornecedores),c.fornecedor,'—')}</select></label><label>Forma de pagamento<select name="forma">${optsF(c.forma||'','—')}</select></label></div>`:`<label>Cliente (opcional)<select name="quem">${opts(lista(S.cad.clientes),c.cliente,'—')}</select></label>`}
+  ${tp==='pagar'?`<div class="f2"><label>Fornecedor (opcional)<select name="quem">${opts(lista(S.cad.fornecedores),c.fornecedor,'—')}</select></label><label>Forma de pagamento<select name="forma">${optsLista(formasCad(),c.forma||'','—')}</select></label></div>`:`<label>Cliente (opcional)<select name="quem">${opts(lista(S.cad.clientes),c.cliente,'—')}</select></label>`}
   ${!id?`<div class="f2"><label class="chk"><input type="checkbox" name="jap" ${c.jap?'checked':''}> ${tp==='pagar'?'Já está paga':'Já recebi'}</label>${tp==='pagar'?`<label>Repetir por quantos meses<input name="rep" inputmode="numeric" value="${c.rep||1}"><small>Ex.: aluguel, 12 meses. Deixe 1 para não repetir.</small></label>`:''}</div>`:''}
   <div class="row"><button class="btn p" type="submit">Salvar</button>${id?'<button type="button" class="btn x" id="delK">Excluir</button>':''}</div>`;
   const guarda=f=>{c.desc=f.desc.value;c.valor=num(f.valor.value);c.venc=f.venc.value;if(f.cat)c.cat=f.cat.value;if(f.forma)c.forma=f.forma.value;if(f.jap)c.jap=f.jap.checked;if(f.rep)c.rep=f.rep.value};
@@ -494,7 +496,7 @@ function editConta(id){const c=id?{...S.contas[id]}:{tipo:filtro.ctipo,desc:'',c
 function baixaConta(id){const c=S.contas[id];if(!c)return;const rc=tipoC(c)==='receber';
   openDlg(rc?'Registrar recebimento':'Registrar pagamento',`<div class="sum"><div class="l"><span>${esc(c.desc)}</span><b>${brl(c.valor)}</b></div><div class="l"><span>Vencimento</span><b>${brDia(c.venc)}</b></div></div>
   <div class="f2"><label>Data ${rc?'do recebimento':'do pagamento'} *<input type="date" name="dt" required value="${esc(c.pagoEm||hoje())}"></label><label>Valor ${rc?'recebido':'pago'} (R$) *<input name="vp" inputmode="decimal" required value="${nf(c.valorPago!=null&&c.valorPago!==''?c.valorPago:c.valor)}"><small id="difMsg"></small></label></div>
-  <label>Forma de pagamento<select name="forma">${optsF(c.forma||'','—')}</select></label>
+  <label>Forma de pagamento<select name="forma">${optsLista(formasCad(),c.forma||'','—')}</select></label>
   <label>Observação<textarea name="obs" rows="2" placeholder="Ex.: pago com atraso, juros de 2%">${esc(c.obsPg||'')}</textarea></label>
   <div class="row"><button class="btn p" type="submit">Salvar</button></div>`,f=>{
     const dif=()=>{const d=r2(num(f.vp.value)-num(c.valor));$('#difMsg').innerHTML=!f.vp.value.trim()?'<span class="bad">Informe o valor.</span>':d>0?`<span class="bad">${brl(d)} ${rc?'a mais que o previsto':'de juros/multa'}</span>`:d<0?`<span class="ok">${brl(-d)} ${rc?'a menos que o previsto':'de desconto'}</span>`:'Igual ao valor da conta.'};
@@ -543,8 +545,16 @@ function verPedido(id){const p=S.pedidos.find(x=>x.id===id);if(!p)return;
 
 /* ---- cadastros genéricos ---- */
 const FORMAS=['Dinheiro','Pix','Cartão de débito','Cartão de crédito','Cartão de crédito parcelado','Vale-refeição / alimentação','Pago no app de entrega (iFood etc.)','Transferência bancária','Boleto','Fiado (paga depois)'];
+const optsLista=(arr,v,vazio='Escolha…')=>{const u=[...new Set(arr)].sort((a,b)=>a.localeCompare(b,'pt-BR'));return `<option value="">${u.length?vazio:'Nada cadastrado ainda'}</option>`+u.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')+(v&&!u.includes(v)?`<option selected value="${esc(v)}">${esc(v)} (não cadastrado)</option>`:'')};
+const slug=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function semeiaLista(c){if(!adm()||!S.cfgOk||S.cfg['lista_'+c]||Object.keys(S.cad[c]||{}).length)return;const bt=batch();
+  if(c==='categorias'){const m=new Map;Object.entries(CAT).forEach(([t,a])=>a.forEach(n=>m.set(t+'|'+n,[t,n])));lista(S.prod).forEach(p=>p.cat&&m.set(p.tipo+'|'+p.cat,[p.tipo,p.cat]));
+    [...m.values()].forEach(([t,n])=>{const k=slug(t+'-'+n);bSet(bt,'categorias/'+k,{id:k,nome:n,tipo:t})})}
+  else{const n=new Set([...CATD,...Object.values(S.contas).map(x=>x.cat).filter(Boolean)]);n.forEach(x=>{const k=slug(x);bSet(bt,'tiposdespesa/'+k,{id:k,nome:x})})}
+  bt.set(ref('cfg/geral'),{['lista_'+c]:true},{merge:true});commit(bt,'')}
+const formasCad=()=>lista(S.cad.pagamentos).map(x=>x.nome);
 const optsF=(v,vazio='—')=>`<option value="">${vazio}</option>`+[...FORMAS,...(v&&!FORMAS.includes(v)?[v]:[])].map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('');
-const REQ={clientes:['nome','tel'],fornecedores:['nome'],pagamentos:['nome'],entregas:['nome'],tiposvenda:['nome']};
+const REQ={clientes:['nome','tel'],fornecedores:['nome'],pagamentos:['nome'],entregas:['nome'],tiposvenda:['nome'],categorias:['nome','tipo'],tiposdespesa:['nome']};
 const UFS='AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const dig=v=>String(v||'').replace(/\D/g,'');
 const fmtTel=v=>{const d=dig(v).slice(0,11);if(d.length<3)return d.length?'('+d:'';const dd=d.slice(0,2),r=d.slice(2);if(d.length<=10)return `(${dd}) ${r.slice(0,4)}${r.length>4?'-'+r.slice(4):''}`;return `(${dd}) ${r.slice(0,5)}-${r.slice(5)}`};
@@ -555,6 +565,7 @@ const endCli=x=>[[x.rua,x.num].filter(Boolean).join(', ')+(x.comp?' – '+x.comp
 function editCad(c,id){const def=CADS[c],x=id?{...S.cad[c][id]}:{},rq=k=>(REQ[c]||[]).includes(k)?'required':'';if(x.end&&!x.rua)x.rua=x.end;
   const campo=([k,l,t,w,lst])=>{const v=x[k]!=null?(t==='n'?nf(x[k]):x[k]):'';const sp=w==='s'?'c2':w==='m'?'c3':w==='l'?'c4':'c6';
     if(t==='sel')return `<label class="c6">${l}<select name="${k}" ${rq(k)}>${optsF(v,'Escolha…')}</select><small>Escolha da lista. Se tiver duas maquininhas, cadastre a mesma forma duas vezes com taxas diferentes.</small></label>`;
+    if(t==='tipoprod')return `<label class="c6">${l}<select name="${k}" ${rq(k)}><option value="">Escolha…</option>${Object.entries(TIPOP).map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')}</select></label>`;
     if(t==='uf')return `<label class="${sp}">${l}<select name="${k}"><option value="">—</option>${UFS.map(u=>`<option ${u===v?'selected':''}>${u}</option>`).join('')}</select></label>`;
     const ph={tel:'(00) 00000-0000',cep:'00000-000',doc:'Só números'}[t]||'';
     return `<label class="${sp}">${l}<input name="${k}" ${rq(k)} ${t==='n'?'inputmode="decimal"':''} ${MASK[t]?`inputmode="numeric" data-mask="${t}" autocomplete="off"`:''} placeholder="${ph}" value="${esc(v)}">${t==='cep'?'<small id="cepMsg">Digite o CEP e o endereço é preenchido sozinho.</small>':''}</label>`};
@@ -571,6 +582,7 @@ function editCad(c,id){const def=CADS[c],x=id?{...S.cad[c][id]}:{},rq=k=>(REQ[c]
       if(f.tel&&f.tel.value&&![10,11].includes(dig(f.tel.value).length)){f.tel.focus();toast('Telefone incompleto. Use DDD + número, ex.: (62) 91234-5678.');return}
       if(f.cep&&f.cep.value&&dig(f.cep.value).length!==8){f.cep.focus();toast('CEP incompleto: são 8 números.');return}
       if(f.doc&&f.doc.value&&![11,14].includes(dig(f.doc.value).length)){f.doc.focus();toast('CPF tem 11 números e CNPJ tem 14.');return}
+      const dup=lista(S.cad[c]).find(o=>o.id!==id&&String(o.nome).trim().toLowerCase()===f.nome.value.trim().toLowerCase()&&(c!=='categorias'||o.tipo===f.tipo.value));if(dup&&c!=='pagamentos'){f.nome.classList.add('erro');f.nome.focus();toast('Já existe um cadastro com esse nome.');return}
       const k=id||newId(c);const d={id:k};def.f.forEach(([n,,t])=>d[n]=t==='n'?num(f[n].value):f[n].value.trim());if(d.tel!=null)d.telNum=dig(d.tel);
       const bt=batch();bSet(bt,c+'/'+k,d);commit(bt,'Salvo.');dlg.close()});
     const dx=f.querySelector('#delX');if(dx)dx.addEventListener('click',()=>confirmBtn(dx,()=>{const bt=batch();bt.delete(ref(c+'/'+id));commit(bt,'Excluído.');dlg.close()}))})}
@@ -628,8 +640,8 @@ onAuthStateChanged(auth,async u=>{
     sub(query(collection(fs,'pedidos'),orderBy('t','desc'),limit(400)),s=>S.pedidos=s.docs.map(d=>({...d.data(),id:d.id})),'pedidos');
     if(adm()){sub(query(collection(fs,'compras'),orderBy('t','desc'),limit(60)),s=>S.compras=s.docs.map(d=>({...d.data(),id:d.id})),'compras');
       sub(collection(fs,'contas'),s=>S.contas=toMap(s),'contas')}
-    Object.keys(CADS).forEach(c=>sub(collection(fs,c),s=>S.cad[c]=toMap(s),c));
-    sub(doc(fs,'cfg/geral'),s=>{if(s.exists())S.cfg={...S.cfg,...s.data()}},'cfg');
+    Object.keys(CADS).forEach(c=>sub(collection(fs,c),s=>{S.cad[c]=toMap(s);if((c==='categorias'||c==='tiposdespesa')&&s.empty&&!s.metadata.fromCache)setTimeout(()=>semeiaLista(c),1500)},c));
+    sub(doc(fs,'cfg/geral'),s=>{if(s.exists())S.cfg={...S.cfg,...s.data()};if(!s.metadata.fromCache)S.cfgOk=true},'cfg');
     sub(S.dona?collection(fs,'ideias'):query(collection(fs,'ideias'),where('por','==',S.email)),s=>S.ideias=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.t||0)-(a.t||0)),'ideias')};
   sub(doc(fs,'cfg/acesso'),s=>{const d=s.exists()?s.data():{};S.acesso=d.emails||[];S.niveis=d.niveis||{};
     const nv=S.dona?'total':(S.niveis[S.email]||'func');
