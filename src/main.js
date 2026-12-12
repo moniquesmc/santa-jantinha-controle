@@ -28,7 +28,7 @@ function confirmBtn(btn,fn){if(btn.dataset.armed){delete btn.dataset.armed;fn();
 /* ================= estado ================= */
 const CADS={
   clientes:{t:'Clientes',s:'cliente',f:[['nome','Nome'],['tel','Telefone / WhatsApp'],['end','Endereço']]},
-  fornecedores:{t:'Fornecedores',s:'fornecedor',f:[['nome','Nome'],['tel','Telefone / WhatsApp'],['doc','CNPJ ou CPF'],['obs','Observação']]},
+  fornecedores:{t:'Fornecedores',s:'fornecedor',f:[['nome','Nome (como vocês chamam)'],['razao','Razão social'],['tel','Telefone / WhatsApp'],['doc','CNPJ ou CPF'],['obs','Observação']]},
   pagamentos:{t:'Formas de pagamento',s:'forma de pagamento',f:[['nome','Nome'],['taxa','Taxa da maquininha (%)','n'],['dias','Prazo para receber (dias; 0 = recebe na hora)','n']]},
   entregas:{t:'Formas de entrega',s:'forma de entrega',f:[['nome','Nome'],['taxa','Taxa cobrada do cliente (R$)','n']]},
   tiposvenda:{t:'Tipos de venda',s:'tipo de venda',f:[['nome','Nome']]}
@@ -166,7 +166,7 @@ function vFinanceiro(){const ct=filtro.ctipo,rc=ct==='receber';const all=Object.
   <div class="list" style="margin-top:12px">${show.length?show.map(cardConta).join(''):'<div class="empty">Nada aqui.</div>'}</div></div>`}
 
 /* ---- cadastros ---- */
-function vCadastros(){return hero('Cadastros','Clientes, fornecedores, formas de pagamento, formas de entrega e tipos de venda.')+`<div class="wrap">${Object.entries(CADS).map(([k,c])=>`<h2>${c.t}</h2><div class="list">${lista(S.cad[k]).map(x=>`<button class="card" data-cad="${k}" data-id="${esc(x.id)}"><div class="t"><strong>${esc(x.nome)}</strong>${x.taxa!=null&&x.taxa!==''?`<span class="muted">${k==='pagamentos'?nf(x.taxa,2)+'%':brl(x.taxa)}</span>`:''}</div>${x.tel||x.end||x.doc?`<small class="muted">${esc([x.tel,x.end,x.doc].filter(Boolean).join(' · '))}</small>`:''}</button>`).join('')||'<div class="empty">Nenhum cadastro.</div>'}</div><div class="row" style="margin-top:8px"><button class="btn s" data-cad="${k}">+ Adicionar</button></div>`).join('')}</div>`}
+function vCadastros(){return hero('Cadastros','Clientes, fornecedores, formas de pagamento, formas de entrega e tipos de venda.')+`<div class="wrap">${Object.entries(CADS).map(([k,c])=>`<h2>${c.t}</h2><div class="list">${lista(S.cad[k]).map(x=>`<button class="card" data-cad="${k}" data-id="${esc(x.id)}"><div class="t"><strong>${esc(x.nome)}</strong>${x.taxa!=null&&x.taxa!==''?`<span class="muted">${k==='pagamentos'?nf(x.taxa,2)+'%':brl(x.taxa)}</span>`:''}</div>${x.razao||x.tel||x.end||x.doc?`<small class="muted">${esc([x.razao,x.tel,x.end,x.doc].filter(Boolean).join(' · '))}</small>`:''}</button>`).join('')||'<div class="empty">Nenhum cadastro.</div>'}</div><div class="row" style="margin-top:8px"><button class="btn s" data-cad="${k}">+ Adicionar</button></div>`).join('')}</div>`}
 
 /* ---- ajustes ---- */
 function vAjustes(){const c=S.cfg;return hero('Ajustes','Preço sugerido e equipe.')+`<div class="wrap">
@@ -309,7 +309,7 @@ function openCompra(pre){let itens=[{r:pre||'',q:0,u:'',v:0}];const forn=lista(S
       bSet(bt,'movs/'+mid,movDoc('compra',`${fn}: ${chTxt(ch)} · ${brl(total)}`,ch,{id:mid,compra:cid}));
       commit(bt,'Compra registrada.');dlg.close()})})}
 function verCompra(id){const c=S.compras.find(x=>x.id===id);if(!c)return;const cs=(c.contas||[]).map(k=>S.contas[k]).filter(Boolean);
-  openDlg('Compra',`<div class="sum"><div class="l"><span>Fornecedor</span><b>${esc(cadNome('fornecedores',c.fornecedor)||'Sem fornecedor')}</b></div><div class="l"><span>Data</span><b>${brDia(c.data)}</b></div>${c.nota?`<div class="l"><span>Nota</span><b>${esc(c.nota)}</b></div>`:''}
+  openDlg('Compra',`<div class="sum"><div class="l"><span>Fornecedor</span><b>${esc(cadNome('fornecedores',c.fornecedor)||'Sem fornecedor')}</b></div>${S.cad.fornecedores?.[c.fornecedor]?.razao?`<div class="l"><span>Razão social</span><b>${esc(S.cad.fornecedores[c.fornecedor].razao)}</b></div>`:''}<div class="l"><span>Data</span><b>${brDia(c.data)}</b></div>${c.nota?`<div class="l"><span>Nota</span><b>${esc(c.nota)}</b></div>`:''}
   ${(c.itens||[]).map(i=>{const p=P(i.r);return `<div class="l"><span>${esc(p?.nome||'?')} · ${fmtQ(i.q,p?.un||'')}</span><b>${brl(i.v)}</b></div>`}).join('')}<div class="l big"><span>Total</span><span>${brl(c.total)}</span></div></div>
   ${cs.length?`<div class="grp" style="margin:0">Contas a pagar</div><div class="list">${cs.map(cardConta).join('')}</div>`:''}
   <div class="row"><button type="button" class="btn x" id="delC">Excluir compra (desfaz o estoque)</button></div>`,f=>{
