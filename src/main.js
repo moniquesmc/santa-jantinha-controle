@@ -87,9 +87,9 @@ function resumoDia(dia){const ps=vendasDia(dia);const tot=ps.reduce((a,p)=>a+num
 function movDoc(tipo,desc,ch,extra={}){return {tipo,t:Date.now(),dia:agora(),desc,ch,por:S.email,porNome:S.nome||S.email,...extra}}
 
 /* ================= navegação ================= */
-const ICON={inicio:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',vendas:'<path d="M3 4h2l2.4 11h11.2L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',produtos:'<path d="M4 7h16l-1.5 13h-13zM8 7a4 4 0 018 0"/>',producao:'<path d="M3 21V10l6 4V10l6 4V5h6v16z"/>',compras:'<path d="M3 7h13v10H3zM16 10h3l2 3v4h-5"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/>',financeiro:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',cadastros:'<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h4"/>',ajustes:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'};
-const TABS_ALL=[['inicio','Início'],['vendas','Vendas'],['produtos','Produtos'],['producao','Estoque e produção'],['compras','Compras'],['financeiro','Financeiro'],['cadastros','Cadastros']];
-let TABS=TABS_ALL;const SO_ADM=['compras','financeiro'];
+const ICON={caixa:'<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/>',cardapio:'<path d="M4 4h12a4 4 0 014 4v12H8a4 4 0 01-4-4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',inicio:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',vendas:'<path d="M3 4h2l2.4 11h11.2L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',produtos:'<path d="M4 7h16l-1.5 13h-13zM8 7a4 4 0 018 0"/>',producao:'<path d="M3 21V10l6 4V10l6 4V5h6v16z"/>',compras:'<path d="M3 7h13v10H3zM16 10h3l2 3v4h-5"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/>',financeiro:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',cadastros:'<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h4"/>',ajustes:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'};
+const TABS_ALL=[['inicio','Início'],['vendas','Vendas'],['caixa','Caixa'],['produtos','Produtos'],['producao','Estoque e produção'],['compras','Compras'],['financeiro','Financeiro'],['cardapio','Cardápio'],['cadastros','Cadastros']];
+let TABS=TABS_ALL;const SO_ADM=['compras','financeiro','cardapio'];
 const short={producao:'Estoque'};
 function renderTabs(){TABS=TABS_ALL.filter(t=>adm()||!SO_ADM.includes(t[0]));$('#tabs').innerHTML=TABS.map(([k,n])=>`<a href="#${k}" class="${view===k?'on':''}" ${view===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ICON[k]}</svg><span class="lg">${n}</span><span class="sm">${short[k]||n}</span></a>`).join('')}
 function route(){TABS=TABS_ALL.filter(t=>adm()||!SO_ADM.includes(t[0]));const h=location.hash.slice(1);view=TABS.some(t=>t[0]===h)?h:h.split('/')[0]==='ajustes'?'ajustes':'inicio';filtro.q='';render();scrollTo(0,0)}
@@ -97,7 +97,7 @@ addEventListener('hashchange',route);
 
 /* ================= telas ================= */
 const hero=(t,p,acts='')=>`<div class="hero"><div class="wrap"><div class="hrow"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div>${acts?`<div class="row">${acts}</div>`:''}</div></div></div>`;
-const V={inicio:vInicio,vendas:vVendas,produtos:vProdutos,producao:vProducao,compras:vCompras,financeiro:vFinanceiro,cadastros:vCadastros,ajustes:vAjustes};
+const V={inicio:vInicio,vendas:vVendas,produtos:vProdutos,producao:vProducao,compras:vCompras,financeiro:vFinanceiro,cadastros:vCadastros,caixa:vCaixa,cardapio:vCardapio,ajustes:vAjustes};
 function render(){
   renderTabs();if(!S.on)return;
   const v=$('#v');if(!S.ready){v.innerHTML=hero('Carregando…','Só um instante.');return}
@@ -138,6 +138,15 @@ function vInicio(){
   <div class="row" style="margin-top:10px"><button class="btn" id="copyList">Copiar lista de compras</button></div>`:'<div class="empty">Nada acabando.</div>'}
   ${caros.length&&A?`<h2>Custo alto</h2><p class="muted">O custo passou da meta de ${nf(S.cfg.cmv,0)}% do preço de venda.</p><div class="list">${caros.map(cardProd).join('')}</div>`:''}
   </div>`}
+
+/* ---- aba Caixa ---- */
+function vCaixa(){const dias=[...new Set([hoje(),...S.pedidos.filter(p=>p.status!=='cancelado').map(p=>p.data),...Object.keys(S.caixas)])].sort().reverse().slice(0,31);
+  const linha=d=>{const cx=S.caixas[d],R=resumoDia(d);const st=cx?(Math.abs(num(cx.dif))<.005?['ok','Bateu']:[num(cx.dif)>0?'warn':'bad',num(cx.dif)>0?'Sobrou '+brl(cx.dif):'Faltou '+brl(-num(cx.dif))]):[d===hoje()?'muted':'warn',d===hoje()?'Aberto':'Não fechado'];
+    return `<div class="card"><div class="t"><strong>${d===hoje()?'Hoje · ':''}${brDia(d)}</strong><span class="${st[0]}">${st[1]}</span></div><div class="t"><small class="muted">${R.n} ${R.n==1?'pedido':'pedidos'} · vendido ${brl(R.tot)}${cx?` · conferido ${brl(cx.conferido)} · por ${esc(cx.porNome||cx.por||'')}`:''}</small><button class="btn s ${cx?'':'p'}" data-caixa="${esc(d)}">${cx?'Ver / corrigir':'Fechar caixa'}</button></div></div>`};
+  const pend=dias.filter(d=>d<hoje()&&!S.caixas[d]&&resumoDia(d).n).length;
+  return hero('Caixa','No fim de cada dia, confira o dinheiro, o Pix e o cartão com o que foi vendido.',`<button class="btn p" data-caixa="${hoje()}">${S.caixas[hoje()]?'Ver caixa de hoje':'Fechar caixa de hoje'}</button>`)+`<div class="wrap">
+  ${pend?`<div class="note" style="margin-top:14px"><b>${pend} ${pend==1?'dia com vendas ainda não foi fechado':'dias com vendas ainda não foram fechados'}.</b> Toque em "Fechar caixa" no dia para conferir.</div>`:''}
+  <h2>Últimos dias</h2><div class="list">${dias.map(linha).join('')}</div></div>`}
 
 /* ---- fechamento de caixa ---- */
 function openCaixa(dia){const cx=S.caixas[dia]||{},ps=vendasDia(dia);const esp={};ps.forEach(p=>{const k=p.pagamento||'_';esp[k]=(esp[k]||0)+num(p.total)});
@@ -243,7 +252,6 @@ const SUBS={atualizar:['Atualizar o app','Carregar a versão mais nova','<path d
   duvidas:['Dúvidas','Como usar cada parte do app','<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01"/>'],
   preco:['Preço sugerido','Meta de custo ou multiplicador','<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L2 12V2h10l8.6 8.6a2 2 0 010 2.8z"/><circle cx="7" cy="7" r="1.5"/>'],
   equipe:['Equipe','Quem pode usar o app','<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8"/>'],
-  cardapio:['Cardápio digital','Link para clientes, WhatsApp e horário','<path d="M4 4h12a4 4 0 014 4v12H8a4 4 0 01-4-4z"/><path d="M8 9h8M8 13h8M8 17h5"/>'],
   ideias:['Ideias de melhoria','Envie sugestões; a dona aprova','<path d="M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/>']};
 const ic=(d,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const DUV=[
@@ -262,11 +270,11 @@ const DUV=[
  ['Estoque e produção',[
   ['Como funciona a ordem de produção?','Em <a href="#producao">Estoque e produção</a>, toque em "Ordem de produção", escolha o produto e quanto vai produzir. O app tira os insumos do estoque, conforme a ficha técnica, e soma no estoque do produto acabado.'],
   ['O que aparece no Painel do dia?','Ao abrir o app, o Início mostra as vendas de hoje (total, ticket médio, líquido sem as taxas e lucro estimado), se o caixa já foi fechado, as contas que vencem hoje ou já venceram, o que está acabando e os lotes perto de vencer. Funcionário vê só vendas, caixa, estoque e validade.'],
-  ['Como fecho o caixa no fim do dia?','Em <a href="#vendas">Vendas</a> (ou no Início), toque em "Fechar caixa". Informe o troco que tinha na gaveta no começo do dia e o que foi tirado dela. Depois, para cada forma de pagamento, digite o valor conferido: o dinheiro contado na gaveta, o extrato do Pix e o relatório da maquininha. O app mostra na hora se bateu, sobrou ou faltou. Dá para rever e salvar de novo depois.'],
+  ['Como fecho o caixa no fim do dia?','Na aba <a href="#caixa">Caixa</a> (ou no Início), toque em "Fechar caixa". Informe o troco que tinha na gaveta no começo do dia e o que foi tirado dela. Depois, para cada forma de pagamento, digite o valor conferido: o dinheiro contado na gaveta, o extrato do Pix e o relatório da maquininha. O app mostra na hora se bateu, sobrou ou faltou. Dá para rever e salvar de novo depois.'],
   ['Como a taxa da maquininha entra nas contas?','Em <a href="#cadastros">Cadastros</a> › Formas de pagamento, informe a taxa (%) de cada uma (ex.: crédito 3,5%). Em cada pedido, o app desconta essa taxa do valor a receber e do lucro. Em Vendas aparecem as taxas do dia e o valor líquido.'],
   ['Como vejo o lucro de verdade?','Em Configurações › <a href="#ajustes/relatorios">Relatórios</a>, escolha "Lucro real". Ele mostra, mês a mês: vendas − taxas da maquininha − custo dos produtos vendidos − perdas − despesas (carvão, gás, aluguel…). As compras de mercadoria não entram como despesa, porque já estão no custo dos produtos. As perdas usam o custo atual dos produtos (estimativa).'],
   ['Como funciona a validade e o lote?','Na compra, cada item tem Lote e Validade (opcionais). Na ordem de produção tem a Validade, e o lote é o número da OP. Se você colocar no produto quantos dias ele dura, a validade já vem sugerida. O app considera que o mais antigo é usado primeiro e avisa no Início o que vence em até 3 dias.'],
-  ['Como funciona o cardápio digital?','Em Configurações › <a href="#ajustes/cardapio">Cardápio digital</a> você copia o link para mandar aos clientes e preenche WhatsApp, endereço e horário. Os preços vêm do cadastro dos produtos. O que acabou no estoque some sozinho do cardápio. Para um produto que não controla estoque, desmarque "Esconder do cardápio quando acabar no estoque" no produto. O cliente monta o pedido e envia pelo WhatsApp.'],
+  ['Como funciona o cardápio digital?','Em a aba <a href="#cardapio">Cardápio</a> você copia o link para mandar aos clientes e preenche WhatsApp, endereço e horário. Os preços vêm do cadastro dos produtos. O que acabou no estoque some sozinho do cardápio. Para um produto que não controla estoque, desmarque "Esconder do cardápio quando acabar no estoque" no produto. O cliente monta o pedido e envia pelo WhatsApp.'],
   ['E se a produção não bater certinho com a ficha (sobrou ou faltou)?','Na ordem de produção aparece cada insumo com o que a ficha prevê. Se usou mais ou menos (por exemplo, com 1 kg de frango fez 10 espetinhos e sobraram 118 g), troque pelo total usado de verdade, 0,882 kg: só isso sai do estoque, a sobra continua lá e o custo unitário é calculado com o real. Para acompanhar as diferenças, use o relatório "Produção: previsto x real".'],
   ['Como registro uma perda?','Em Estoque e produção, toque em "Perda ou estrago", escolha o item e a quantidade. Sai do estoque e fica registrado.'],
   ['Como faço a contagem do estoque?','Em Estoque e produção, toque em "Contagem do estoque" e digite o que tem de verdade em cada item. O app ajusta o estoque para esses números.'],
@@ -409,10 +417,15 @@ function syncCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;const want={};
   for(const[k,v]of Object.entries(want)){if(!S.card[k]||strip(S.card[k])!==strip(v)){bt.set(ref('cardapio/'+k),v);n++}}
   for(const k of Object.keys(S.card))if(!want[k]){bt.delete(ref('cardapio/'+k));n++}
   if(n&&n<450)bt.commit().catch(e=>console.warn('cardápio',e))}
+function vCardapio(){const ps=lista(S.prod).filter(p=>p.tipo==='acabado'||p.tipo==='kit').sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.nome.localeCompare(b.nome));
+  const st=p=>!num(p.venda)?['muted','Sem preço de venda: não aparece']:p.cardapio===false?['muted','Escondido por você']:!dispVenda(p)?['warn','Acabou no estoque: escondido']:['ok','Aparecendo'];
+  return hero('Cardápio digital','O que os clientes veem no link. Preços vêm dos produtos; o que acaba no estoque some sozinho.',`<a class="btn p" href="${esc(linkCard())}" target="_blank" rel="noopener">Abrir cardápio</a>`)+`<div class="wrap sub">${vCardCfg()}
+  <div class="panel"><h3>Produtos no cardápio</h3><p class="muted">Ligue ou desligue cada produto. "Sempre mostrar" serve para o que você não controla no estoque (ex.: espeto feito na hora).</p>
+  <div class="list">${ps.map(p=>{const [c,t]=st(p);return `<div class="card"><div class="t"><strong>${esc(p.nome)} <span class="tag">${esc(p.cat||'Sem categoria')}</span></strong><span>${num(p.venda)?brl(p.venda):''}</span></div><div class="t"><small class="${c}">${t}</small><span class="row" style="flex:none">${adm()?`<label class="chk" style="margin:0"><input type="checkbox" data-cshow="${esc(p.id)}" ${p.cardapio!==false?'checked':''}> Mostrar</label><label class="chk" style="margin:0"><input type="checkbox" data-csempre="${esc(p.id)}" ${p.cardEsc===false?'checked':''}> Sempre mostrar</label>`:''}</span></div></div>`}).join('')||'<div class="empty">Nenhum produto acabado ou kit ainda.</div>'}</div></div></div>`}
 function vCardCfg(){const ci=S.cfg.card||{};const its=Object.entries(S.card).filter(([k])=>k!=='_info');const on=its.filter(([,v])=>v.disp).length;
   return `<div class="panel"><h3>Link do cardápio</h3><p class="muted">Mande este link para os clientes (WhatsApp, Instagram). Os preços vêm dos produtos e o que acabou no estoque some sozinho.</p>
   <div class="row"><input readonly value="${esc(linkCard())}" style="flex:1 1 260px"><button class="btn" id="cpCard">Copiar link</button><a class="btn" href="${esc(linkCard())}" target="_blank" rel="noopener">Abrir</a></div>
-  <p class="help" style="margin-top:10px">Agora: ${on} ${on==1?'item aparecendo':'itens aparecendo'}${its.length-on?` · ${its.length-on} escondidos porque acabaram`:''}. Para tirar um produto do cardápio, abra o produto e desmarque "Mostrar no cardápio digital".</p></div>
+  <p class="help" style="margin-top:10px">Agora: ${on} ${on==1?'item aparecendo':'itens aparecendo'}${its.length-on?` · ${its.length-on} escondidos porque acabaram`:''}. Para tirar ou colocar um produto, use a lista "Produtos no cardápio" logo abaixo.</p></div>
   <div class="panel"><h3>Informações da loja</h3><div class="fg c2"><label>WhatsApp para pedidos<input id="cd_whats" inputmode="tel" value="${esc(ci.whats?fmtTel(ci.whats):'')}" placeholder="(62) 99999-9999"></label><label>Horário<input id="cd_horario" value="${esc(ci.horario||'')}" placeholder="Ex.: ter a dom, 18h às 23h"></label></div>
   <label>Endereço para retirada<input id="cd_end" value="${esc(ci.end||'')}" placeholder="Rua, número, bairro"></label>
   <label>Aviso no topo (opcional)<input id="cd_aviso" value="${esc(ci.aviso||'')}" placeholder="Ex.: hoje tem espeto de cupim!"></label>
@@ -706,7 +719,8 @@ function editCad(c,id){const def=CADS[c],x=id?{...S.cad[c][id]}:{},rq=k=>(REQ[c]
 
 /* ================= cliques gerais ================= */
 document.addEventListener('input',e=>{if(e.target.id==='q'&&view==='produtos'){filtro.q=e.target.value;$('#lst').innerHTML=listaProd()}if(e.target.id==='dq'){filtro.dq=e.target.value;const t=document.createElement('div');t.innerHTML=vDuvidas();$('#dlst').replaceWith(t.querySelector('#dlst'))}});
-document.addEventListener('change',e=>{if(e.target.id==='diaV'){filtro.dia=e.target.value||hoje();render()}});
+document.addEventListener('change',e=>{if(e.target.id==='diaV'){filtro.dia=e.target.value||hoje();render()}
+  const d=e.target.dataset||{};if((d.cshow||d.csempre)&&adm()){const id=d.cshow||d.csempre;const bt=batch();bt.update(ref('produtos/'+id),d.cshow?{cardapio:e.target.checked}:{cardEsc:!e.target.checked});commit(bt,'Cardápio atualizado.')}});
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;if(dlg.contains(t)){if(!(d.baixa||d.reabrir))return;dlg.close()}
   if(d.act){({pedido:openPedido,compra:()=>openCompra(d.id),op:()=>openOP(d.id),perda:()=>openAjuste('perda',d.id),contagem:()=>openAjuste('contagem'),conta:()=>editConta(),prodnovo:()=>editProd()})[d.act]()}
