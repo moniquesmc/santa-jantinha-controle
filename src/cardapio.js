@@ -43,7 +43,7 @@ function monta(){
   const cats=[...grupos.keys()].sort((a,b)=>{const ia=ordem.indexOf(a),ib=ordem.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'pt-BR')});
   const fechado=info.aberto===false,st=status(info.horas),foraHora=st&&!st.aberto;
   const ps=$('#pStatus');ps.classList.toggle('off',fechado||foraHora);ps.querySelector('span').textContent=fechado?'Fechado no momento':st?st.txt:'Aberto para pedidos';
-  {const ens=info.ens||[],ent=ens.some(e=>!/retir|balc|busca/i.test(e.nome));$('#pTipo span').textContent=ent?'Retirada e entrega':'Só retirada'}
+  $('#pTipo span').textContent='Só retirada';
   const ph=$('#pHor');ph.hidden=!!info.horas||!info.horario;ph.querySelector('span').textContent=info.horario||'';
   const av=$('#aviso');const avt=fechado?'Estamos fechados no momento. Dá para ver o cardápio, e os pedidos voltam em breve.':foraHora?`${st.txt.replace('Fechado · ','Estamos fechados agora. A loja ')}. Você já pode montar e enviar o pedido, e ele é preparado quando abrirmos.`:info.aviso||'';av.hidden=!avt;av.classList.toggle('off',fechado||foraHora);av.firstElementChild.textContent=avt;
   $('#tabs').innerHTML=cats.map((c,i)=>`<a href="#c-${slug(c)}"${i?'':' class="on"'}>${esc(c)}</a>`).join('');
@@ -63,7 +63,17 @@ function render(){let q=0,t=0;
 const ids=()=>Object.keys(cart).filter(k=>cart[k]>0&&all[k]);
 const subtotal=()=>ids().reduce((a,k)=>a+cart[k]*all[k].preco,0);
 const entSel=()=>(info.ens||[]).find(e=>e.id===cli.ent);
-const precisaEnd=()=>{const e=entSel();return !!e&&!/retir|balc|busca/i.test(e.nome)};
+const precisaEnd=()=>false;
+const FPG=[['debito','Cartão de débito',/d[eé]bito/i],['credito','Cartão de crédito',/cr[eé]dito/i],['dinheiro','Dinheiro',/dinheiro/i],['pix','Pix',/pix/i]];
+const BAND=['Visa','Mastercard','Elo','Hipercard','American Express','Outra'];
+const pgId=k=>{const f=FPG.find(x=>x[0]===k);return (info.pgs||[]).find(p=>f&&f[2].test(p.nome))?.id||''};
+const pgNome=()=>{const f=FPG.find(x=>x[0]===cli.pgk);if(!f)return '';return f[1]+(/debito|credito/.test(cli.pgk)&&cli.band?' – '+cli.band:'')};
+const entRet=()=>(info.ens||[]).find(e=>/retir|balc|busca/i.test(e.nome));
+const hm=x=>x.replace(':','h');
+function slots(){const h=info.horas;const {d,m}=agoraSP();const ini=Math.ceil((m+30)/15)*15;const out=[];
+  const t=h?(h[d]?.on?(h[d].t||[]).filter(p=>p.a&&p.f):[]):[{a:'00:00',f:'23:59'}];
+  t.forEach(p=>{const a=mins(p.a);let f=mins(p.f);if(f<=a)f+=1440;for(let x=Math.max(a,ini);x<=f-15;x+=15)out.push(x)});
+  return [...new Set(out)].sort((a,b)=>a-b).map(x=>{x%=1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')})}
 const taxa=()=>num(entSel()?.taxa);
 function num(v){return +v||0}
 const sheet=$('#sheet'),msg=$('#msg');let passo=1;
@@ -76,36 +86,35 @@ function passo2(){marca(2);$('#st').textContent='Seus dados';const ens=info.ens|
   if(!cli.ent&&ens.length===1)cli.ent=ens[0].id;
   $('#corpo').innerHTML=`<label>Seu nome *<input id="fNome" autocomplete="name" value="${esc(cli.nome||'')}" placeholder="Como te chamamos na retirada"></label>
   <label>WhatsApp *<input id="fTel" type="tel" inputmode="tel" autocomplete="tel" value="${esc(cli.tel?fmtTel(cli.tel):'')}" placeholder="(62) 99999-9999"></label>
-  ${ens.length?`<label>Como vai receber? *</label>${radios('ent',ens,cli.ent,x=>x.taxa?`<small>+ ${brl(x.taxa)}</small>`:'<small>grátis</small>')}`:''}
-  <div id="endBox" ${precisaEnd()?'':'hidden'}><label>Endereço de entrega *<input id="fEndC" autocomplete="street-address" value="${esc(cli.end||'')}" placeholder="Rua, número, bairro, referência"></label><button class="gps" type="button" id="fGps">${cli.loc?'✓ Localização enviada (toque para atualizar)':'📍 Enviar minha localização'}</button></div>
-  ${pgs.length?`<label>Forma de pagamento *</label>${radios('pg',pgs,cli.pg)}`:''}
-  <label>Quando? *</label><div class="opts"><label class="opt"><input type="radio" name="ret" value="agora" ${cli.ret!=='hora'?'checked':''}>O quanto antes</label><label class="opt"><input type="radio" name="ret" value="hora" ${cli.ret==='hora'?'checked':''}>Escolher horário<input id="fHora" type="time" value="${esc(cli.hora||'')}" style="margin:0 0 0 auto;width:auto;padding:6px 10px" ${cli.ret==='hora'?'':'disabled'}></label></div>
+  <label>Forma de pagamento (na retirada) *</label><div class="opts">${FPG.map(([k,n])=>`<label class="opt"><input type="radio" name="pgk" value="${k}" ${cli.pgk===k?'checked':''}>${n}</label>`).join('')}</div>
+  <div id="bandBox" ${/debito|credito/.test(cli.pgk||'')?'':'hidden'}><label>Bandeira do cartão *<select id="fBand"><option value="">Selecione a bandeira</option>${BAND.map(b=>`<option ${cli.band===b?'selected':''}>${b}</option>`).join('')}</select></label></div>
+  <div class="opts" style="margin-top:16px"><label class="opt"><input type="checkbox" id="fAg" ${cli.ret==='hora'?'checked':''}><span class="tx">Agendar retirada<small>Se não marcar, preparamos seu pedido assim que ele chegar.</small></span></label></div>
+  <div id="horaBox" ${cli.ret==='hora'?'':'hidden'}>${(()=>{const sl=slots();return sl.length?`<label>Horário da retirada *<select id="fHora"><option value="">Selecione o horário</option>${sl.map(x=>`<option value="${x}" ${cli.hora===x?'selected':''}>${hm(x)}</option>`).join('')}</select></label>`:'<p class="note" style="text-align:left;margin-top:0">Não há mais horários para agendar hoje.</p>'})()}</div>
   <label>Observação (opcional)<textarea id="fObs" placeholder="Ex.: sem vinagrete, espeto bem passado">${esc(cli.obs||'')}</textarea></label>
   <div class="acts"><button class="wa" type="button" id="p2go" style="background:var(--vinho);box-shadow:0 8px 20px rgba(90,13,16,.25)">Revisar pedido</button><button class="lk" type="button" id="p2back">← Voltar ao carrinho</button></div>`;
   const c=$('#corpo');
   c.querySelector('#fTel').addEventListener('input',e=>{e.target.value=fmtTel(e.target.value)});
   c.addEventListener('input',e=>e.target.classList.remove('err'));
-  c.addEventListener('change',e=>{if(e.target.name==='ent'){cli.ent=e.target.value;$('#endBox').hidden=!precisaEnd()}if(e.target.name==='ret'){$('#fHora').disabled=e.target.value!=='hora';if(e.target.value==='hora')$('#fHora').focus()}});
-  c.querySelector('#fGps').onclick=()=>{const b=$('#fGps');if(!navigator.geolocation){b.textContent='Seu celular não permite enviar a localização';return}b.textContent='Pegando sua localização…';navigator.geolocation.getCurrentPosition(p=>{cli.loc=`https://maps.google.com/?q=${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`;b.textContent='✓ Localização enviada (toque para atualizar)'},()=>{b.textContent='Não deu para pegar a localização. Escreva o endereço.'},{enableHighAccuracy:true,timeout:15000})};
+  c.addEventListener('change',e=>{if(e.target.name==='pgk')$('#bandBox').hidden=!/debito|credito/.test(e.target.value);if(e.target.id==='fAg')$('#horaBox').hidden=!e.target.checked});
   $('#p2back').onclick=passo1;
   $('#p2go').onclick=()=>{const g=id=>c.querySelector(id);c.querySelectorAll('.err').forEach(x=>x.classList.remove('err'));
-    cli.nome=g('#fNome').value.trim();cli.tel=g('#fTel').value.replace(/\D/g,'');cli.ent=c.querySelector('[name=ent]:checked')?.value||'';cli.pg=c.querySelector('[name=pg]:checked')?.value||'';cli.ret=c.querySelector('[name=ret]:checked')?.value||'agora';cli.hora=g('#fHora').value;cli.end=g('#fEndC')?.value.trim()||'';cli.obs=g('#fObs').value.trim();salvaCli();
-    const falta=[];if(!cli.nome)falta.push(['#fNome','seu nome']);if(cli.tel.length<10)falta.push(['#fTel','um WhatsApp válido com DDD']);if(ens.length&&!cli.ent)falta.push(['.opts','como vai receber']);if(precisaEnd()&&!cli.end)falta.push(['#fEndC','o endereço']);if(pgs.length&&!cli.pg)falta.push([null,'a forma de pagamento']);if(cli.ret==='hora'&&!cli.hora)falta.push(['#fHora','o horário']);
+    cli.nome=g('#fNome').value.trim();cli.tel=g('#fTel').value.replace(/\D/g,'');cli.ent=entRet()?.id||'';cli.pgk=c.querySelector('[name=pgk]:checked')?.value||'';cli.band=/debito|credito/.test(cli.pgk)?(g('#fBand')?.value||''):'';cli.pg=pgId(cli.pgk);cli.ret=g('#fAg').checked?'hora':'agora';cli.hora=cli.ret==='hora'?(g('#fHora')?.value||''):'';cli.end='';cli.loc='';cli.obs=g('#fObs').value.trim();salvaCli();
+    const falta=[];if(!cli.nome)falta.push(['#fNome','seu nome']);if(cli.tel.length<10)falta.push(['#fTel','um WhatsApp válido com DDD']);if(!cli.pgk)falta.push([null,'a forma de pagamento']);if(/debito|credito/.test(cli.pgk)&&!cli.band)falta.push(['#fBand','a bandeira do cartão']);if(cli.ret==='hora'&&!cli.hora)falta.push([g('#fHora')?'#fHora':null,'o horário da retirada']);
     if(falta.length){falta.forEach(([s])=>s&&s!=='.opts'&&g(s)?.classList.add('err'));msg.style.color='#b3261e';msg.textContent='Falta preencher: '+falta.map(x=>x[1]).join(', ')+'.';const f=falta[0][0];if(f&&f!=='.opts')g(f)?.focus();return}
     msg.style.color='';passo3()}}
-function passo3(){marca(3);$('#st').textContent='Confirme seu pedido';const is=ids(),sb=subtotal(),tx=precisaEnd()?taxa():0,e=entSel(),pg=(info.pgs||[]).find(x=>x.id===cli.pg);
+function passo3(){marca(3);$('#st').textContent='Confirme seu pedido';const is=ids(),sb=subtotal(),tx=0,e=null,pg={nome:pgNome()};
   $('#corpo').innerHTML=`<div class="rv">${is.map(k=>`<div class="r"><span>${cart[k]}× ${esc(all[k].nome)}</span><b>${brl(cart[k]*all[k].preco)}</b></div>`).join('')}${tx?`<div class="r"><span>Taxa de entrega</span><b>${brl(tx)}</b></div>`:''}<div class="r" style="font-size:18px"><span style="color:var(--ink);font-weight:700">Total</span><b>${brl(sb+tx)}</b></div></div>
-  <div class="rv"><div class="r"><span>Nome</span><b>${esc(cli.nome)}</b></div><div class="r"><span>WhatsApp</span><b>${esc(fmtTel(cli.tel))}</b></div>${e?`<div class="r"><span>Recebe</span><b>${esc(e.nome)}</b></div>`:''}${precisaEnd()?`<div class="r"><span>Endereço</span><b>${esc(cli.end)}${cli.loc?' · com localização':''}</b></div>`:''}${pg?`<div class="r"><span>Pagamento</span><b>${esc(pg.nome)}</b></div>`:''}<div class="r"><span>Quando</span><b>${cli.ret==='hora'?'Às '+esc(cli.hora):'O quanto antes'}</b></div>${cli.obs?`<div class="r"><span>Obs.</span><b>${esc(cli.obs)}</b></div>`:''}</div>
-  <div class="acts"><button class="wa" type="button" id="p3go" style="background:var(--ok)">Fazer pedido · ${brl(sb+tx)}</button><button class="lk" type="button" id="p3back">← Alterar dados</button></div><p class="note">O pagamento é feito na ${e&&precisaEnd()?'entrega':'retirada'}${pg&&/pix/i.test(pg.nome)&&info.pix?' ou por Pix (a chave aparece depois)':''}.</p>`;
+  <div class="rv"><div class="r"><span>Nome</span><b>${esc(cli.nome)}</b></div><div class="r"><span>WhatsApp</span><b>${esc(fmtTel(cli.tel))}</b></div>${precisaEnd()?`<div class="r"><span>Endereço</span><b>${esc(cli.end)}${cli.loc?' · com localização':''}</b></div>`:''}<div class="r"><span>Pagamento</span><b>${esc(pg.nome)}</b></div><div class="r"><span>Retirada</span><b>${cli.ret==='hora'?'Agendada para '+esc(hm(cli.hora)):'Assim que ficar pronto'}</b></div>${cli.obs?`<div class="r"><span>Obs.</span><b>${esc(cli.obs)}</b></div>`:''}</div>
+  <div class="acts"><button class="wa" type="button" id="p3go" style="background:var(--ok)">Fazer pedido · ${brl(sb+tx)}</button><button class="lk" type="button" id="p3back">← Alterar dados</button></div><p class="note">O pagamento é feito na retirada${cli.pgk==='pix'&&info.pix?' (ou adiantado pelo Pix: a chave aparece depois)':''}.</p>`;
   $('#p3back').onclick=passo2;
   $('#p3go').onclick=async()=>{const b=$('#p3go');b.disabled=true;b.textContent='Enviando…';
     const cod=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
-    const d={nome:cli.nome.slice(0,80),tel:cli.tel.slice(0,20),itens:is.map(k=>({r:k,nome:all[k].nome,q:cart[k],p:all[k].preco})),sub:sb,taxa:tx,total:sb+tx,entrega:cli.ent||'',entregaNome:e?.nome||'',pagamento:cli.pg||'',pagamentoNome:pg?.nome||'',retirada:cli.ret==='hora'?cli.hora:'agora',end:precisaEnd()?cli.end.slice(0,300):'',loc:precisaEnd()?(cli.loc||'').slice(0,200):'',obs:(cli.obs||'').slice(0,500),status:'novo',t:Date.now(),cod};
+    const d={nome:cli.nome.slice(0,80),tel:cli.tel.slice(0,20),itens:is.map(k=>({r:k,nome:all[k].nome,q:cart[k],p:all[k].preco})),sub:sb,taxa:tx,total:sb+tx,entrega:cli.ent||'',entregaNome:entRet()?.nome||'Retirada',pagamento:cli.pg||'',pagamentoNome:pg.nome,retirada:cli.ret==='hora'?cli.hora:'agora',end:precisaEnd()?cli.end.slice(0,300):'',loc:precisaEnd()?(cli.loc||'').slice(0,200):'',obs:(cli.obs||'').slice(0,500),status:'novo',t:Date.now(),cod};
     try{await setDoc(doc(collection(fs,'encomendas')),d);sucesso(d,pg)}catch(err){console.error(err);b.disabled=false;b.textContent='Tentar de novo';msg.style.color='#b3261e';msg.textContent='Não deu para enviar. Verifique a internet e tente de novo.'}}}
-const textoWa=d=>`*Pedido online #${d.cod} – Santa Jantinha*\nNome: ${d.nome}\n\n${d.itens.map(i=>`• ${i.q}x ${i.nome} – ${brl(i.q*i.p)}`).join('\n')}${d.taxa?`\nTaxa de entrega: ${brl(d.taxa)}`:''}\n*Total: ${brl(d.total)}*\n${d.entregaNome?'Recebe: '+d.entregaNome+'\n':''}${d.end?'Endereço: '+d.end+'\n':''}${d.loc?'Localização: '+d.loc+'\n':''}${d.pagamentoNome?'Pagamento: '+d.pagamentoNome+'\n':''}Quando: ${d.retirada==='agora'?'o quanto antes':'às '+d.retirada}${d.obs?'\nObs.: '+d.obs:''}`;
+const textoWa=d=>`*Pedido online #${d.cod} – Santa Jantinha*\nNome: ${d.nome}\n\n${d.itens.map(i=>`• ${i.q}x ${i.nome} – ${brl(i.q*i.p)}`).join('\n')}${d.taxa?`\nTaxa de entrega: ${brl(d.taxa)}`:''}\n*Total: ${brl(d.total)}*\n${d.entregaNome?'Recebe: '+d.entregaNome+'\n':''}${d.end?'Endereço: '+d.end+'\n':''}${d.loc?'Localização: '+d.loc+'\n':''}${d.pagamentoNome?'Pagamento: '+d.pagamentoNome+'\n':''}Retirada: ${d.retirada==='agora'?'assim que ficar pronto':'agendada para '+hm(d.retirada)}${d.obs?'\nObs.: '+d.obs:''}`;
 function sucesso(d,pg){marca(4);$('#st').textContent='Pedido enviado!';cart={};save();render();
   $('#corpo').innerHTML=`<div class="ok-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div><p class="cen" style="margin:0">Número do seu pedido</p><div class="cod">#${esc(d.cod)}</div><p class="cen">Recebemos seu pedido de <b>${brl(d.total)}</b>. A loja já foi avisada e confirma pelo WhatsApp.</p>
-  ${pg&&/pix/i.test(pg.nome)&&info.pix?`<div class="pix"><div><small style="color:var(--soft)">Chave Pix</small><br><b id="pixK">${esc(info.pix)}</b></div><button type="button" id="cpPix">Copiar</button></div>`:''}
+  ${cli.pgk==='pix'&&info.pix?`<div class="pix"><div><small style="color:var(--soft)">Chave Pix</small><br><b id="pixK">${esc(info.pix)}</b></div><button type="button" id="cpPix">Copiar</button></div>`:''}
   <div class="acts">${info.whats?`<button class="wa" type="button" id="sWa"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2z"/></svg>Avisar a loja no WhatsApp</button>`:''}<button class="cp" type="button" id="sFim">Voltar ao cardápio</button></div>`;
   $('#sFim').onclick=fecha;$('#sWa')&&($('#sWa').onclick=()=>{location.href=`https://wa.me/55${info.whats}?text=${encodeURIComponent(textoWa(d))}`});
   $('#cpPix')&&($('#cpPix').onclick=async()=>{try{await navigator.clipboard.writeText(info.pix);$('#cpPix').textContent='Copiada!'}catch(e){}})}
