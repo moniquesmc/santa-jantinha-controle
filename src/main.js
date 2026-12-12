@@ -19,7 +19,7 @@ const hoje=()=>isoDia(new Date());
 const brDia=s=>{if(!s)return '';const[a,m,d]=s.split('-');return `${d}/${m}/${a}`};
 const addMes=(s,n)=>{const[a,m,d]=s.split('-').map(Number);const x=new Date(a,m-1+n,1);const ult=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(d,ult));return isoDia(x)};
 const agora=()=>new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
-const CAT={insumo:['Carnes','Mercearia','Hortifrúti','Embalagens','Carvão e gás','Bebidas','Outros'],acabado:['Espetos','Acompanhamentos','Bebidas','Sobremesas','Outros'],kit:['Pratos','Combos','Outros']};
+const CAT={insumo:['Carnes','Temperos','Mercearia','Hortifrúti','Embalagens','Carvão e gás','Bebidas','Outros'],acabado:['Espetos','Acompanhamentos','Temperos e molhos','Bebidas','Sobremesas','Outros'],kit:['Pratos','Combos','Outros']};
 const TIPOP={insumo:'Insumo',acabado:'Produto acabado',kit:'Kit'};
 let toastT;
 function toast(m){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');document.body.append(t)}t.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),3600)}
