@@ -2,186 +2,157 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cardápio · Santa Jantinha</title>
-<meta name="description" content="Cardápio da Santa Jantinha: espetinhos na brasa e jantinha completa, para retirada.">
+<meta name="description" content="Cardápio da Santa Jantinha: espetinhos na brasa e jantinha completa, para retirada. Monte seu pedido e envie pelo WhatsApp.">
+<meta name="theme-color" content="#5a0d10">
+<meta property="og:title" content="Santa Jantinha · Cardápio">
+<meta property="og:description" content="Espetinho na brasa e jantinha completa. Monte seu pedido e envie pelo WhatsApp.">
+<meta property="og:image" content="logo.webp">
 <link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#fffaf4,#160b08);
---ink:light-dark(#1d120e,#f7ece4);
---soft:light-dark(#6b5650,#c4aea4);
---red:light-dark(#b3261e,#8f1d16);
---red2:light-dark(#8e1a13,#5e130e);
---card:light-dark(#ffffff,#22130f);
---line:light-dark(#efe0d6,#3a241d);
---acc:#ffb703;
---leaf:#2f8f46}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:70px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,.brand{font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400;letter-spacing:.01em;line-height:1.05}
-.band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
-.wrap{max-width:1100px;margin:0 auto}
-button{font:inherit;cursor:pointer}
-button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+:root{--vinho:#5a0d10;--vinho2:#7a1418;--brasa:#b3261e;--ouro:#d9a441;--creme:#faf4e8;--creme2:#f3e8d4;--ink:#2a1a14;--soft:#7a6358;--line:#eadcc6;--card:#fffdf8;--ok:#1f9d55;--r:18px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--creme);color:var(--ink);font:15.5px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
 
 /* topo */
-header{background:var(--red);color:#fff;padding-top:18px;padding-bottom:0;position:relative;overflow:hidden}
-.top{display:flex;align-items:center;gap:14px}
-.logo{width:72px;height:72px;flex:none;border-radius:50%;background:#fff;object-fit:contain;padding:4px}
-.brand{font-size:clamp(28px,6vw,44px);margin:0}
-.sub{margin:2px 0 0;color:#ffe3d6;font-size:15px}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:end;margin-top:18px}
-.hero h1{font-size:clamp(34px,6.5vw,56px);margin:0 0 10px;color:#fff}
-.hero p{margin:0 0 14px;color:#ffe3d6;max-width:34ch}
-.tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
-.tags span{background:rgba(0,0,0,.22);border-radius:99px;padding:6px 12px;font-size:14px;font-weight:600}
-.art svg{display:block;width:100%;height:auto}
-@media(max-width:640px){.hero{grid-template-columns:1fr}.hero p{max-width:none}.art{margin:0 -16px}}
+.top{background:radial-gradient(120% 90% at 50% 0%,var(--vinho2) 0%,var(--vinho) 60%,#3d0709 100%);color:#fff;padding:22px 0 26px;text-align:center;position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;inset:auto 0 0;height:22px;background:var(--creme);border-radius:22px 22px 0 0}
+.logo{width:112px;height:112px;border-radius:50%;background:var(--creme);padding:8px;object-fit:contain;box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 0 3px rgba(217,164,65,.55);display:block;margin:0 auto 12px}
+.nome{font-family:Fraunces,Georgia,serif;font-size:28px;font-weight:700;margin:0;letter-spacing:.2px}
+.slogan{margin:2px 0 12px;color:#f1d9c6;font-size:14.5px}
+.pills{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;position:relative;z-index:1;margin-bottom:10px}
+.pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:#58d68d;box-shadow:0 0 0 3px rgba(88,214,141,.25)}
+.pill.off .dot{background:#ff8a7a;box-shadow:0 0 0 3px rgba(255,138,122,.25)}
+.pill svg{width:15px;height:15px;opacity:.9}
 
 /* aviso */
-.note{background:var(--acc);color:#2a1600;font-size:14px;font-weight:600;padding-top:10px;padding-bottom:10px}
+.aviso{margin:6px auto 0;max-width:640px;padding:0 16px}
+.aviso div{background:#fff3d6;border:1px solid #f0d58f;color:#5b3d00;border-radius:14px;padding:10px 14px;font-weight:600;font-size:14px}
+.aviso.off div{background:#fde8e6;border-color:#f3b8b1;color:#7a1d14}
 
-/* abas */
-nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;gap:8px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
-nav a{flex:none;text-decoration:none;color:var(--ink);font-weight:700;padding:10px 16px;border-radius:99px;border:1.5px solid var(--line);min-height:44px;display:flex;align-items:center}
-nav a.on{background:var(--red);border-color:var(--red);color:#fff}
+/* categorias */
+nav{position:sticky;top:0;z-index:5;background:rgba(250,244,232,.92);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;scrollbar-width:none}
+nav .wrap::-webkit-scrollbar{display:none}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:14.5px;padding:8px 16px;border-radius:99px;background:var(--card);border:1px solid var(--line);min-height:40px;display:flex;align-items:center;transition:background .2s,color .2s}
+nav a.on{background:var(--vinho);border-color:var(--vinho);color:#fff}
 
 /* itens */
-section{padding-top:28px;padding-bottom:8px}
-section h2{font-size:clamp(28px,4vw,38px);margin:0 0 4px;color:var(--red)}
-:root[data-theme=dark] section h2{color:#ff8a70}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) section h2{color:#ff8a70}}
-section>.wrap>p{margin:0 0 16px;color:var(--soft)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
-.item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
-.item h3{margin:0;font-size:17px;line-height:1.3}
-.item .d{margin:0;color:var(--soft);font-size:14px;grid-column:1}
-.item .p{font-weight:700;font-size:17px;white-space:nowrap;grid-row:1;grid-column:2}
-.item .badge{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--leaf);border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:2px}
-.qty{grid-column:2;grid-row:2 / span 2;align-self:end;display:flex;align-items:center;gap:4px}
-.qty button{width:44px;height:44px;border-radius:12px;border:0;background:var(--red);color:#fff;font-size:22px;font-weight:700;line-height:1}
-.qty button.m{background:var(--line);color:var(--ink)}
-.qty b{min-width:22px;text-align:center}
+section{padding:18px 0 4px}
+section h2{font-family:Fraunces,Georgia,serif;font-size:22px;font-weight:700;color:var(--vinho);margin:0 0 10px;display:flex;align-items:center;gap:10px}
+section h2::after{content:"";flex:1;height:1px;background:var(--line)}
+.list{display:grid;gap:10px}
+.item{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;box-shadow:0 1px 2px rgba(90,13,16,.04),0 6px 16px rgba(90,13,16,.04)}
+.ico{width:64px;height:64px;border-radius:14px;background:linear-gradient(145deg,var(--creme2),#ead8b8);display:grid;place-items:center;color:var(--vinho)}
+.ico svg{width:34px;height:34px}
+.info h3{margin:0;font-size:15.5px;font-weight:700;line-height:1.3}
+.info p{margin:2px 0 0;color:var(--soft);font-size:13.5px;line-height:1.35}
+.info .preco{display:block;margin-top:5px;font-weight:700;color:var(--vinho);font-size:15.5px}
+.qty{display:flex;align-items:center;gap:2px;background:var(--creme);border:1px solid var(--line);border-radius:99px;padding:3px}
+.qty button{width:38px;height:38px;border-radius:50%;border:0;background:transparent;font-size:20px;font-weight:700;line-height:1;display:grid;place-items:center;color:var(--vinho)}
+.qty .a{background:var(--vinho);color:#fff}
+.qty b{min-width:20px;text-align:center;font-size:15px}
+.qty:not(.has){background:transparent;border-color:transparent;padding:0}
 .qty:not(.has) .m,.qty:not(.has) b{display:none}
+.qty:not(.has) .a{width:44px;height:44px;box-shadow:0 4px 12px rgba(90,13,16,.25)}
+.vazio{padding:40px 0;color:var(--soft);text-align:center}
 
-/* pedido */
-.bar{position:sticky;bottom:0;z-index:6;background:var(--ink);color:var(--bg);padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));display:none}
-.bar.show{display:block}
-.bar .wrap{display:flex;align-items:center;gap:12px;justify-content:space-between}
-.bar strong{font-size:18px}
-.bar button{background:var(--acc);color:#2a1600;border:0;border-radius:12px;padding:12px 18px;font-weight:700;min-height:44px}
-.sheet{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center}
-.sheet.show{display:flex}
-.box{background:var(--bg);color:var(--ink);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));max-height:88vh;overflow:auto}
-.box h2{font-size:30px;margin:0 0 12px}
-.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
-.tot{font-size:20px;font-weight:700;border:0;padding-top:12px}
-.box .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-.box .actions button{flex:1 1 160px;min-height:48px;border-radius:12px;border:0;font-weight:700;padding:10px 14px}
-.go{background:var(--red);color:#fff}
-.ghost{background:var(--line);color:var(--ink)}
-.box small{display:block;color:var(--soft);margin-top:10px;font-size:13px}
-#msg{min-height:1.4em;font-weight:600;color:var(--leaf);margin:8px 0 0}
+/* infos */
+.infos{margin:26px 0 0;display:grid;gap:10px}
+.inf{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.inf .ti{width:38px;height:38px;flex:none;border-radius:12px;background:var(--creme2);display:grid;place-items:center;color:var(--vinho)}
+.inf .ti svg{width:20px;height:20px}
+.inf b{display:block;font-size:13px;color:var(--soft);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.inf span{font-weight:600}
+.inf a{color:var(--vinho)}
+footer{text-align:center;color:var(--soft);font-size:12.5px;padding:26px 0 120px}
 
-footer{margin-top:30px;background:var(--red2);color:#ffe3d6;padding-top:28px;padding-bottom:90px}
-footer .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px}
-footer h3{margin:0 0 4px;color:#fff;font-size:16px}
-footer p{margin:0;font-size:15px}
-@media(prefers-reduced-motion:no-preference){.fl{animation:fl 1.6s ease-in-out infinite alternate}.fl2{animation:fl 2.1s ease-in-out infinite alternate}@keyframes fl{to{transform:translateY(-6px);opacity:.55}}}
-.vazio{padding:30px 0;color:var(--soft);font-size:17px}footer a{color:#fff}.wa{background:#1f9d55;color:#fff}[hidden]{display:none!important}</style>
+/* barra do pedido */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:8;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));transform:translateY(120%);transition:transform .28s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.bar.show{transform:none;pointer-events:auto}
+.bar button{width:100%;max-width:616px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--vinho);color:#fff;border:0;border-radius:16px;padding:14px 18px;min-height:58px;box-shadow:0 10px 30px rgba(58,6,8,.35)}
+.bar .n{background:rgba(255,255,255,.16);border-radius:99px;padding:3px 10px;font-weight:700;font-size:14px}
+.bar .l{font-weight:700;font-size:16px}
+.bar .t{font-weight:700;font-size:16px}
+
+/* folha do pedido */
+.sheet{position:fixed;inset:0;z-index:9;background:rgba(30,10,8,.5);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.sheet.show{opacity:1;pointer-events:auto}
+.box{background:var(--creme);width:100%;max-width:640px;border-radius:24px 24px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;transform:translateY(30px);transition:transform .25s}
+.sheet.show .box{transform:none}
+.grab{width:44px;height:5px;border-radius:9px;background:#d9c7ab;margin:6px auto 10px}
+.box h2{font-family:Fraunces,Georgia,serif;font-size:24px;margin:0 0 12px;color:var(--vinho);display:flex;justify-content:space-between;align-items:center}
+.x{border:0;background:var(--creme2);width:38px;height:38px;border-radius:50%;font-size:20px;color:var(--ink)}
+.ln{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ln .nm{font-weight:600}
+.ln small{color:var(--soft);display:block}
+.tot{display:flex;justify-content:space-between;font-size:19px;font-weight:700;padding:14px 0 6px}
+.box label{display:block;font-size:13.5px;font-weight:600;color:var(--soft);margin-top:12px}
+.box input,.box textarea{width:100%;margin-top:5px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px 14px;font-size:16px;color:var(--ink)}
+.box textarea{min-height:64px;resize:vertical}
+.acts{display:grid;gap:10px;margin-top:16px}
+.acts button{min-height:54px;border-radius:14px;border:0;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px}
+.wa{background:var(--ok);color:#fff;box-shadow:0 8px 20px rgba(31,157,85,.28)}
+.wa svg{width:22px;height:22px}
+.cp{background:var(--card);border:1px solid var(--line)!important;color:var(--ink)}
+.lk{background:transparent;color:var(--soft);min-height:40px!important;font-weight:600!important;font-size:14px!important}
+#msg{min-height:1.2em;text-align:center;font-weight:600;color:var(--ok);margin:10px 0 0}
+.note{color:var(--soft);font-size:12.5px;text-align:center;margin-top:8px}
+
+@media(min-width:700px){.top{padding-top:34px}.logo{width:132px;height:132px}.nome{font-size:34px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
-<header class="band">
+<header class="top">
  <div class="wrap">
-  <div class="top">
-   <img class="logo" src="logo.webp" alt="Santa Jantinha">
-   <div>
-    <p class="brand">Santa Jantinha</p>
-    <p class="sub">Churrasquinho no capricho · só retirada</p>
-   </div>
-  </div>
-  <div class="hero">
-   <div>
-    <h1>Espetinho na brasa, jantinha completa</h1>
-    <p>Escolha seus espetos e acompanhamentos, monte o pedido aqui e é só passar para buscar.</p>
-    <div class="tags"><span>Retirada no balcão</span><span>Feito na hora</span></div>
-   </div>
-   <div class="art" aria-hidden="true">
-    <svg viewBox="0 0 520 300">
-     <defs>
-      <linearGradient id="coal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a1a"/><stop offset="1" stop-color="#7a1306"/></linearGradient>
-      <linearGradient id="meat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5482a"/><stop offset="1" stop-color="#5a1f10"/></linearGradient>
-      <linearGradient id="chk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9a25a"/><stop offset="1" stop-color="#a5602a"/></linearGradient>
-      <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4442"/><stop offset="1" stop-color="#1c1817"/></linearGradient>
-     </defs>
-     <!-- fumaça -->
-     <path class="fl" d="M140 120c-14-22 10-34-2-58" stroke="rgba(255,255,255,.35)" stroke-width="6" fill="none" stroke-linecap="round"/>
-     <path class="fl2" d="M300 110c-14-22 10-34-2-58" stroke="rgba(255,255,255,.3)" stroke-width="6" fill="none" stroke-linecap="round"/>
-     <path class="fl" d="M410 118c-12-18 8-30-2-50" stroke="rgba(255,255,255,.25)" stroke-width="5" fill="none" stroke-linecap="round"/>
-     <!-- churrasqueira -->
-     <rect x="20" y="200" width="480" height="100" rx="10" fill="url(#metal)"/>
-     <rect x="20" y="200" width="480" height="8" fill="#6b625f"/>
-     <rect x="34" y="214" width="452" height="40" rx="6" fill="url(#coal)"/>
-     <g fill="#ffd166" opacity=".9"><circle cx="70" cy="232" r="5"/><circle cx="150" cy="240" r="4"/><circle cx="230" cy="228" r="6"/><circle cx="320" cy="238" r="4"/><circle cx="400" cy="230" r="5"/><circle cx="455" cy="242" r="4"/></g>
-     <!-- espeto 1: carne -->
-     <g>
-      <rect x="40" y="186" width="420" height="5" rx="2" fill="#d8c3a0"/>
-      <rect x="450" y="182" width="40" height="13" rx="4" fill="#8a5a33"/>
-      <g fill="url(#meat)"><rect x="70" y="164" width="52" height="46" rx="12"/><rect x="128" y="166" width="50" height="44" rx="12"/><rect x="184" y="163" width="54" height="47" rx="12"/><rect x="244" y="166" width="50" height="44" rx="12"/></g>
-      <g fill="#c9673f" opacity=".7"><rect x="76" y="168" width="40" height="8" rx="4"/><rect x="134" y="170" width="38" height="8" rx="4"/><rect x="190" y="167" width="42" height="8" rx="4"/><rect x="250" y="170" width="38" height="8" rx="4"/></g>
-      <g stroke="#2b0d05" stroke-width="3" opacity=".55"><path d="M82 200l12-24M100 202l12-24"/><path d="M140 200l12-24M158 202l12-24"/><path d="M198 200l12-24M216 202l12-24"/><path d="M256 200l12-24M274 202l12-24"/></g>
-      <rect x="302" y="170" width="44" height="40" rx="8" fill="#f4e6c2"/><rect x="302" y="198" width="44" height="12" rx="6" fill="#d9a85a"/>
-      <rect x="354" y="166" width="54" height="44" rx="12" fill="url(#meat)"/>
-     </g>
-     <!-- espeto 2: frango + linguiça -->
-     <g>
-      <rect x="20" y="134" width="400" height="5" rx="2" fill="#d8c3a0"/>
-      <rect x="410" y="130" width="40" height="13" rx="4" fill="#8a5a33"/>
-      <g fill="url(#chk)"><rect x="60" y="112" width="48" height="44" rx="14"/><rect x="114" y="114" width="46" height="42" rx="14"/></g>
-      <g fill="#a8321f"><rect x="168" y="116" width="74" height="38" rx="19"/><rect x="250" y="116" width="74" height="38" rx="19"/></g>
-      <g fill="#d6553b" opacity=".6"><rect x="176" y="120" width="56" height="8" rx="4"/><rect x="258" y="120" width="56" height="8" rx="4"/></g>
-      <rect x="332" y="113" width="46" height="42" rx="14" fill="url(#chk)"/>
-      <g fill="#2f8f46"><circle cx="86" cy="124" r="3"/><circle cx="138" cy="128" r="3"/><circle cx="352" cy="126" r="3"/></g>
-     </g>
-    </svg>
-   </div>
-  </div>
+  <img class="logo" src="logo.webp" alt="Santa Jantinha" width="112" height="112">
+  <h1 class="nome">Santa Jantinha</h1>
+  <p class="slogan">Espetinho na brasa e jantinha completa</p>
+  <div class="pills"><span class="pill" id="pStatus"><i class="dot"></i><span>Carregando…</span></span><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2l1.5 4h9L18 2"/><path d="M3 6h18l-2 14H5z"/></svg>Só retirada</span><span class="pill" id="pHor" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span></span></span></div>
  </div>
 </header>
-<div class="note band" id="aviso" hidden></div>
-<nav class="band" aria-label="Categorias"><div class="wrap" id="tabs"></div></nav>
-<main id="menu"><div class="band"><div class="wrap"><p class="vazio">Carregando o cardápio…</p></div></div></main>
-<div class="bar band" id="bar"><div class="wrap">
- <div><span id="bq">0 itens</span><br><strong id="bt">R$ 0,00</strong></div>
- <button id="open" type="button">Ver pedido</button>
-</div></div>
+<div class="aviso" id="aviso" hidden><div></div></div>
+<nav aria-label="Categorias"><div class="wrap" id="tabs"></div></nav>
+<main class="wrap">
+ <div id="menu"><p class="vazio">Carregando o cardápio…</p></div>
+ <div class="infos">
+  <div class="inf"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></span><div><b>Retirada</b><span id="fEnd">Em breve</span></div></div>
+  <div class="inf"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><b>Horário</b><span id="fHor">Em breve</span></div></div>
+  <div class="inf"><span class="ti"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18a8 8 0 01-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1112 20zm4.4-6c-.2-.1-1.4-.7-1.7-.8s-.4-.1-.5.1l-.8.9c-.1.2-.3.2-.5.1a6.6 6.6 0 01-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.1 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 00-.7.3 2.8 2.8 0 00-.9 2.1 4.9 4.9 0 001 2.6 11 11 0 004.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 001.7-1.2 2.1 2.1 0 00.1-1.2c0-.1-.2-.2-.4-.3z"/></svg></span><div><b>Pedidos pelo WhatsApp</b><span id="fWa">Em breve</span></div></div>
+ </div>
+ <footer>Preços sujeitos a alteração · Santa Jantinha</footer>
+</main>
+
+<div class="bar" id="bar"><button id="open" type="button"><span class="n" id="bq">0</span><span class="l">Ver pedido</span><span class="t" id="bt">R$ 0,00</span></button></div>
+
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="st">
  <div class="box">
-  <h2 id="st">Seu pedido</h2>
+  <div class="grab"></div>
+  <h2><span id="st">Seu pedido</span><button class="x" id="close" type="button" aria-label="Fechar">×</button></h2>
   <div id="lines"></div>
-  <div class="actions">
-   <button class="wa" id="wa" type="button" hidden>Enviar pelo WhatsApp</button>
-   <button class="go" id="copy" type="button">Copiar pedido</button>
-   <button class="ghost" id="clear" type="button">Limpar</button>
-   <button class="ghost" id="close" type="button">Voltar ao cardápio</button>
+  <label>Seu nome<input id="cNome" autocomplete="name" placeholder="Para chamarmos na retirada"></label>
+  <label>Observação (opcional)<textarea id="cObs" placeholder="Ex.: sem vinagrete, retiro às 19h30"></textarea></label>
+  <div class="acts">
+   <button class="wa" id="wa" type="button" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm4.4 12c-.2-.1-1.4-.7-1.7-.8s-.4-.1-.5.1l-.8.9c-.1.2-.3.2-.5.1a6.6 6.6 0 01-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.1 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 00-.7.3 2.8 2.8 0 00-.9 2.1 4.9 4.9 0 001 2.6 11 11 0 004.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 001.7-1.2 2.1 2.1 0 00.1-1.2c0-.1-.2-.2-.4-.3z"/></svg>Enviar pedido pelo WhatsApp</button>
+   <button class="cp" id="copy" type="button">Copiar pedido</button>
+   <button class="lk" id="clear" type="button">Limpar pedido</button>
   </div>
   <p id="msg" aria-live="polite"></p>
-  <small id="hint"></small>
+  <p class="note" id="hint"></p>
  </div>
 </div>
-<footer class="band">
- <div class="wrap">
-  <div><h3>Retirada</h3><p id="fEnd">…</p></div>
-  <div><h3>Horário</h3><p id="fHor">…</p></div>
-  <div><h3>Pedidos</h3><p id="fWa">…</p></div>
- </div>
-</footer>
-<script type="module" src="cardapio.js?v=20261212212315"></script>
+<script type="module" src="cardapio.js?v=20261212212858"></script>
 </body>
 </html>
