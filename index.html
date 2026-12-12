@@ -194,7 +194,7 @@ dialog::backdrop{background:rgba(15,15,18,.45);backdrop-filter:blur(2px)}
 .faq summary:hover{background:var(--tag)}
 .ans{padding:0 16px 16px;color:var(--ink);opacity:.86;line-height:1.6}
 @media(max-width:480px){.fig{padding:14px}.fig b{font-size:21px}}
-.fg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.fg>*{grid-column:span 6}.fg>.c4{grid-column:span 4}.fg>.c3{grid-column:span 3}.fg>.c2{grid-column:span 2}
+.fg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:start}.fg>*{grid-column:span 6}.fg>.c4{grid-column:span 4}.fg>.c3{grid-column:span 3}.fg>.c2{grid-column:span 2}
 @media(max-width:520px){.fg>.c4,.fg>.c2{grid-column:span 6}.fg>.c3{grid-column:span 6}.fg>.c2:has([name=num]),.fg>.c2:has([name=uf]){grid-column:span 3}.fg>.c3:has([name=comp]),.fg>.c3:has([name=cidade]){grid-column:span 3}}
 .tbl{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
 .tbl table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
@@ -203,6 +203,12 @@ dialog::backdrop{background:rgba(15,15,18,.45);backdrop-filter:blur(2px)}
 .tbl .n{text-align:right}.tbl tfoot td{font-weight:700;border-bottom:0;background:var(--tag)}
 .tbl tbody tr:hover{background:color-mix(in srgb,var(--tag) 60%,transparent)}
 .sub>.tbl{max-width:none}
+.ast{color:var(--bad);font-weight:700}
+input.erro,select.erro,textarea.erro{border-color:var(--bad)!important;background:color-mix(in srgb,var(--bad) 7%,var(--field));box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 15%,transparent)}
+.card.falta{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 6%,var(--card))}
+.aviso{color:var(--bad);font-size:13px;font-weight:600}
+.pgto{font-size:13px;color:var(--soft)}.pgto b{color:var(--ink)}
+.seg .pill{vertical-align:1px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>

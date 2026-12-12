@@ -158,7 +158,11 @@ function vCompras(){return hero('Compras','Entrada de mercadoria com fornecedor.
   </div>`}
 
 /* ---- contas a pagar ---- */
-function cardConta(c){const v=c.venc<hoje()&&!c.pago,rc=tipoC(c)==='receber';return `<div class="card"><div class="t"><strong>${esc(c.desc)}${!rc&&c.cat&&!String(c.desc).startsWith(c.cat)?` <span class="tag">${esc(c.cat)}</span>`:''}</strong><b class="${v?'bad':''}">${brl(c.valor)}</b></div><div class="t"><small class="muted">${esc([rc?cadNome('clientes',c.cliente):cadNome('fornecedores',c.fornecedor),c.pago?`${rc?'recebida':'paga'} em ${brDia(c.pagoEm)}`:`vence ${brDia(c.venc)}${v?' (vencida)':''}`].filter(Boolean).join(' · '))}</small><span class="row">${c.pago?`<button class="btn s" data-reabrir="${esc(c.id)}">Desfazer ${rc?'recebimento':'pagamento'}</button>`:`<button class="btn s p" data-pagar="${esc(c.id)}">Marcar como ${rc?'recebida':'paga'}</button>`}${c.compra||c.pedido?'':`<button class="btn s" data-econta="${esc(c.id)}">Editar</button>`}</span></div></div>`}
+const incompleta=c=>c.pago&&(!c.pagoEm||c.valorPago==null||c.valorPago==='');
+function cardConta(c){const v=c.venc<hoje()&&!c.pago,rc=tipoC(c)==='receber',inc=incompleta(c),dif=c.pago&&!inc?r2(num(c.valorPago)-num(c.valor)):0;
+  return `<div class="card ${inc?'falta':''}"><div class="t"><strong>${esc(c.desc)}${!rc&&c.cat&&!String(c.desc).startsWith(c.cat)?` <span class="tag">${esc(c.cat)}</span>`:''}</strong><b class="${v?'bad':''}">${brl(c.valor)}</b></div>
+  <div class="t"><small class="muted">${esc([rc?cadNome('clientes',c.cliente):cadNome('fornecedores',c.fornecedor),c.forma,`vence ${brDia(c.venc)}${v?' (vencida)':''}`].filter(Boolean).join(' · '))}</small><span class="row">${c.pago?`<button class="btn s" data-baixa="${esc(c.id)}">${inc?'Completar':'Editar'} ${rc?'recebimento':'pagamento'}</button><button class="btn s" data-reabrir="${esc(c.id)}">Desfazer</button>`:`<button class="btn s p" data-baixa="${esc(c.id)}">${rc?'Receber':'Pagar'}</button>`}${c.compra||c.pedido?'':`<button class="btn s" data-econta="${esc(c.id)}">Editar conta</button>`}</span></div>
+  ${c.pago?(inc?`<div class="aviso">Falta informar ${[!c.pagoEm?'a data':'',c.valorPago==null||c.valorPago===''?'o valor':''].filter(Boolean).join(' e ')} ${rc?'do recebimento':'do pagamento'}. Toque em "Completar".</div>`:`<div class="pgto">${rc?'Recebida':'Paga'} em <b>${brDia(c.pagoEm)}</b> · valor <b>${brl(c.valorPago)}</b>${dif?` <span class="${dif>0?'bad':'ok'}">(${dif>0?'+ '+brl(dif)+(rc?' a mais':' de juros/multa'):'− '+brl(-dif)+(rc?' a menos':' de desconto')})</span>`:''}${c.obsPg?` · ${esc(c.obsPg)}`:''}</div>`):''}</div>`}
 function vFinanceiro(){const ct=filtro.ctipo,rc=ct==='receber';const all=Object.values(S.contas).filter(c=>tipoC(c)===ct);const ab=all.filter(c=>!c.pago).sort((a,b)=>a.venc.localeCompare(b.venc)),pg=all.filter(c=>c.pago).sort((a,b)=>String(b.pagoEm).localeCompare(String(a.pagoEm))).slice(0,80);
   const venc=ab.filter(c=>c.venc<hoje()),mes=hoje().slice(0,7),doMes=ab.filter(c=>c.venc.slice(0,7)===mes);
   const show=filtro.contas==='pago'?pg:ab;
@@ -166,7 +170,7 @@ function vFinanceiro(){const ct=filtro.ctipo,rc=ct==='receber';const all=Object.
   return hero('Financeiro','Contas a pagar (compras e despesas como carvão, gás e aluguel) e contas a receber (pedidos de venda).',`<button class="btn p" data-act="conta">${filtro.ctipo==='receber'?'+ Conta a receber':'+ Nova despesa'}</button>`)+`<div class="wrap">
   <div class="seg"><button data-fct="pagar" class="${!rc?'on':''}">A pagar</button><button data-fct="receber" class="${rc?'on':''}">A receber</button></div>
   <div class="figs"><div class="fig"><b>${brl(ab.reduce((s,c)=>s+num(c.valor),0))}</b><span>em aberto (${ab.length})</span></div><div class="fig"><b class="${venc.length?'bad':''}">${brl(venc.reduce((s,c)=>s+num(c.valor),0))}</b><span>vencidas</span></div><div class="fig"><b>${brl(doMes.reduce((s,c)=>s+num(c.valor),0))}</b><span>vencem neste mês</span></div></div>
-  <div class="seg" style="margin-top:16px"><button data-fcontas="aberto" class="${filtro.contas!=='pago'?'on':''}">Em aberto</button><button data-fcontas="pago" class="${filtro.contas==='pago'?'on':''}">${rc?'Recebidas':'Pagas'}</button></div>
+  <div class="seg" style="margin-top:16px"><button data-fcontas="aberto" class="${filtro.contas!=='pago'?'on':''}">Em aberto (${ab.length})</button><button data-fcontas="pago" class="${filtro.contas==='pago'?'on':''}">${rc?'Recebidas':'Pagas'} (${all.filter(c=>c.pago).length})${all.some(incompleta)?` <i class="pill">${all.filter(incompleta).length} a completar</i>`:''}</button></div>
   <div class="list" style="margin-top:12px">${show.length?show.map(cardConta).join(''):'<div class="empty">Nada aqui.</div>'}</div>
   ${!rc&&totCat?`<h2>Gastos deste mês por tipo</h2><p class="muted" style="margin-top:-4px">Pagos e a pagar com vencimento neste mês. Total: <b>${brl(totCat)}</b></p>${Object.entries(porCat).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<div class="hb"><span>${esc(n)}</span><div class="bar"><i style="width:${v/totCat*100}%"></i></div><b>${brl(v)}</b></div>`).join('')}`:''}</div>`}
 
@@ -212,7 +216,7 @@ const DUV=[
   ['Como lanço uma compra?','Em <a href="#compras">Compras</a>, toque em "Nova compra", escolha o fornecedor, os itens, a quantidade e o valor. O estoque aumenta na hora. Se marcar "atualizar custo", o custo do produto passa a ser o preço desta compra.'],
   ['A compra gera conta a pagar?','Sim. Se você pagou na hora, nada fica em aberto. Se for a prazo, escolha o número de parcelas: o app cria uma conta a pagar por mês em <a href="#financeiro">Financeiro</a>.'],
   ['Onde lanço carvão, gás, aluguel e outros gastos?','Esses gastos não são produtos, porque não entram no estoque. Lance em <a href="#financeiro">Financeiro</a> › "Nova despesa". Escolha o tipo (carvão, gás, aluguel…), o valor e a data. Marque "Já está paga" se já pagou. Para gastos fixos, como aluguel, use "Repetir por quantos meses". No fim da página aparece quanto foi gasto no mês em cada tipo.'],
-  ['Como marco uma conta como paga ou recebida?','Em Financeiro, toque em "Marcar como paga" (ou "recebida"). Se errar, use "Desfazer pagamento". Você também pode lançar contas avulsas, como aluguel e luz.']]],
+  ['Como marco uma conta como paga ou recebida?','Em Financeiro, toque em "Pagar" (ou "Receber"). Informe a data, o valor que foi pago de verdade e, se quiser, uma observação. Se o valor for diferente, o app mostra os juros ou o desconto. As contas já pagas ficam na aba "Pagas". Se faltar a data ou o valor, a conta fica em vermelho até alguém completar.']]],
  ['Vendas',[
   ['Como faço um pedido de venda?','Em <a href="#vendas">Vendas</a>, toque em "Novo pedido". Escolha o cliente (opcional), os produtos, o tipo de venda, a forma de entrega e a de pagamento, e o desconto se houver. Ao salvar, o estoque baixa e o app cria a conta a receber.'],
   ['Como funciona a taxa do cartão?','Em Cadastros, cada forma de pagamento tem a taxa (%) e em quantos dias o dinheiro cai. O app desconta a taxa no valor a receber e coloca o vencimento certo. Com 0 dias (dinheiro ou Pix), a conta já entra como recebida.'],
@@ -322,6 +326,16 @@ const dlg=$('#dlg');
 function openDlg(title,body,onMount){dlg.innerHTML=`<div class="dh"><h3>${title}</h3><button type="button" data-close>Fechar</button></div><form class="db" novalidate>${body}</form>`;if(!dlg.open)dlg.showModal();onMount&&onMount(dlg.querySelector('form'));dlg.scrollTop=0}
 dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-close]'))dlg.close()});
 dlg.addEventListener('close',()=>{dlg.innerHTML=''});
+/* campos obrigatórios: asterisco e bloqueio do salvar */
+const marcaObrig=()=>dlg.querySelectorAll('[required]').forEach(el=>{const lb=el.closest('label');if(lb&&!lb.querySelector('.ast')){const tn=[...lb.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());const w=document.createElement('span');w.textContent=tn?tn.textContent:'';const sp=document.createElement('span');sp.className='ast';sp.textContent=' *';sp.setAttribute('aria-hidden','true');w.append(sp);if(tn)tn.replaceWith(w);else lb.prepend(w)}});
+new MutationObserver(marcaObrig).observe(dlg,{childList:true,subtree:true});
+const vazio=el=>!String(el.value||'').trim();
+dlg.addEventListener('submit',e=>{const f=e.target;const faltam=[...f.querySelectorAll('[required]')].filter(el=>!el.disabled&&el.offsetParent!==null&&vazio(el));
+  f.querySelectorAll('.erro').forEach(el=>el.classList.remove('erro'));
+  if(faltam.length){e.preventDefault();e.stopImmediatePropagation();faltam.forEach(el=>el.classList.add('erro'));faltam[0].focus();
+    const nomes=faltam.map(el=>(el.closest('label')?.firstChild?.textContent||'').replace('*','').trim()).filter(Boolean);toast(`Preencha ${nomes.length===1?'o campo':'os campos'} em vermelho: ${nomes.join(', ')}.`)}},true);
+dlg.addEventListener('input',e=>{if(e.target.classList?.contains('erro')&&!vazio(e.target))e.target.classList.remove('erro')});
+dlg.addEventListener('change',e=>{if(e.target.classList?.contains('erro')&&!vazio(e.target))e.target.classList.remove('erro')});
 const unitOpts=(base,sel)=>(UN[base]||UN.un).map(([u])=>`<option ${u===sel?'selected':''}>${u}</option>`).join('');
 const opts=(arr,sel,vazio)=>(vazio!=null?`<option value="">${vazio}</option>`:'')+arr.map(x=>`<option value="${esc(x.id)}" ${x.id===sel?'selected':''}>${esc(x.nome)}</option>`).join('');
 const prodOpts=(filtroF,sel,vazio='Escolha…')=>{const g={};lista(S.prod).filter(filtroF).forEach(p=>(g[TIPOP[p.tipo]]??=[]).push(p));return `<option value="">${vazio}</option>`+Object.entries(g).map(([k,ps])=>`<optgroup label="${k}">${ps.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.nome)}</option>`).join('')}</optgroup>`).join('')};
@@ -351,12 +365,12 @@ function editProd(id,tipoNovo){
   const body=()=>{const t=F.tipo;return `
   <div class="seg">${['insumo','acabado','kit'].map(k=>`<button type="button" data-tp="${k}" class="${t===k?'on':''}">${TIPOP[k]}</button>`).join('')}</div>
   <p class="help">${{insumo:'Insumo: o que você compra para usar na produção (carne, arroz, embalagem).',acabado:'Produto acabado: o que você produz a partir dos insumos (espeto montado, arroz pronto) ou compra pronto para revender (refrigerante). Tem estoque.',kit:'Kit: combinação vendida junto, como a jantinha. Não tem estoque próprio; na venda, sai do estoque de cada item.'}[t]}</p>
-  <label>Nome<input name="nome" value="${esc(F.nome)}" placeholder="Ex.: ${t==='insumo'?'Alcatra':t==='acabado'?'Espeto de medalhão':'Jantinha simples'}"></label>
-  <div class="f2"><label>Categoria<input name="cat" list="cats" value="${esc(F.cat||'')}"><datalist id="cats">${CAT[t].map(c=>`<option>${c}</option>`).join('')}</datalist></label>
+  <label>Nome<input name="nome" required value="${esc(F.nome)}" placeholder="Ex.: ${t==='insumo'?'Alcatra':t==='acabado'?'Espeto de medalhão':'Jantinha simples'}"></label>
+  <div class="f2"><label>Categoria<input name="cat" required list="cats" value="${esc(F.cat||'')}"><datalist id="cats">${CAT[t].map(c=>`<option>${c}</option>`).join('')}</datalist></label>
   ${t!=='kit'?`<label>Unidade de controle<select name="un">${['kg','L','un'].map(u=>`<option value="${u}" ${u===F.un?'selected':''}>${({kg:'Quilo (kg)',L:'Litro (L)',un:'Unidade (un)'})[u]}</option>`).join('')}</select></label>`:''}</div>
-  ${t==='insumo'||(t==='acabado'&&!F.itens.some(i=>i.r))?`<div class="f2"><label>Paguei (R$)<input name="pago" inputmode="decimal" value="${num(F.pago??F.custo)?nf(num(F.pago??F.custo)):''}"></label><label>Por quantos ${esc(F.un)}<input name="qtdc" inputmode="decimal" value="${nf(num(F.qtdc)||1,3)}"></label></div>${t==='acabado'?'<p class="help">Use isto só se você compra pronto. Se você produz, preencha a ficha técnica abaixo.</p>':''}`:''}
+  ${t==='insumo'||(t==='acabado'&&!F.itens.some(i=>i.r))?`<div class="f2"><label>Paguei (R$)<input name="pago" ${t==='insumo'?'required':''} inputmode="decimal" value="${num(F.pago??F.custo)?nf(num(F.pago??F.custo)):''}"></label><label>Por quantos ${esc(F.un)}<input name="qtdc" required inputmode="decimal" value="${nf(num(F.qtdc)||1,3)}"></label></div>${t==='acabado'?'<p class="help">Use isto só se você compra pronto. Se você produz, preencha a ficha técnica abaixo.</p>':''}`:''}
   ${t!=='kit'?`<div class="f2"><label>Estoque atual (${esc(F.un)})<input name="estoque" inputmode="decimal" value="${nf(F.estoque,3)}"></label><label>Estoque mínimo (${esc(F.un)})<input name="min" inputmode="decimal" value="${nf(F.min,3)}"><small>Abaixo disso, avisa no Início.</small></label></div>`:''}
-  ${t!=='insumo'?`<label>Preço de venda (R$)<input name="venda" inputmode="decimal" value="${num(F.venda)?nf(F.venda):''}" placeholder="Vazio se não vende sozinho"></label>`:''}
+  ${t!=='insumo'?`<label>Preço de venda (R$)<input name="venda" ${t==='kit'?'required':''} inputmode="decimal" value="${num(F.venda)?nf(F.venda):''}" placeholder="Vazio se não vende sozinho"></label>`:''}
   ${t!=='insumo'?`<div class="grp" style="margin:4px 0 0">${t==='kit'?'Itens do kit':'Ficha técnica (conversão dos insumos)'}</div>
   <div class="f2"><label>${t==='kit'?'Rende (kits)':'Rende quantos '+esc(F.un)}<input name="rend" inputmode="decimal" value="${nf(num(F.rend)||1,3)}"><small>${t==='kit'?'Normalmente 1.':'Quanto do produto sai desta receita.'}</small></label><label>Tamanho da porção<input name="porcao" value="${esc(F.porcao)}" placeholder="Ex.: 150 g"></label></div>
   <p class="help">Quantidade limpa, pronta para usar. Fator de correção cobre perdas (casca, osso, gordura): 1 = sem perda.</p>
@@ -417,13 +431,13 @@ function openAjuste(tipo,pre){const ps=lista(S.prod).filter(p=>p.tipo!=='kit');
 /* ---- compra ---- */
 function openCompra(pre){let itens=[{r:pre||'',q:0,u:'',v:0}];const forn=lista(S.cad.fornecedores);
   const row=(it,n)=>{const p=P(it.r),un=p?.un||'un';return `<div class="ing" data-n="${n}"><label>Produto<select data-k="r">${prodOpts(x=>x.tipo!=='kit',it.r)}</select></label><div class="f3"><label>Quantidade<input data-k="q" inputmode="decimal" value="${it.q?nf(it.q/fac(it.u||un),3):''}"></label><label>Medida<select data-k="u">${unitOpts(un,it.u||un)}</select></label><label>Valor total (R$)<input data-k="v" inputmode="decimal" value="${it.v?nf(it.v):''}"></label><button type="button" class="btn s x del" data-rm="${n}">Remover</button></div><small class="muted" data-c></small></div>`};
-  openDlg('Nova compra',`<div class="f2"><label>Fornecedor<select name="forn">${opts(forn,'','Sem fornecedor')}</select><small><a href="#cadastros" data-close>Cadastrar fornecedor</a></small></label><label>Data<input type="date" name="data" value="${hoje()}"></label></div>
-  <label>Nº da nota (opcional)<input name="nota"></label>
+  openDlg('Nova compra',`<div class="f2"><label>Fornecedor<select name="forn" required>${opts(forn,'','Escolha…')}</select><small><a href="#cadastros" data-close>Cadastrar fornecedor</a></small></label><label>Data<input type="date" name="data" required value="${hoje()}"></label></div>
+  <label>Nº da nota<input name="nota" required placeholder="Se não tiver nota, escreva: sem nota"></label>
   <div class="grp" style="margin:0">Itens</div><div id="its" class="list">${itens.map(row).join('')}</div><div class="row"><button type="button" class="btn" id="addIt">+ Item</button></div>
   <label class="chk"><input type="checkbox" name="up" checked> Atualizar o custo dos produtos com os preços desta compra</label>
   <div class="grp" style="margin:0">Pagamento</div>
   <div class="seg"><button type="button" data-pg="prazo" class="on">A prazo (gera contas a pagar)</button><button type="button" data-pg="vista">Paga na hora</button></div>
-  <label>Forma de pagamento<select name="forma">${optsF('','Escolha…')}</select></label>
+  <label>Forma de pagamento<select name="forma" required>${optsF('','Escolha…')}</select></label>
   <div class="f2" id="prz"><label>1º vencimento<input type="date" name="venc" value="${addMes(hoje(),1)}"></label><label>Parcelas (mensais)<input name="parc" inputmode="numeric" value="1"></label></div>
   <div class="sum" id="tot"></div>
   <div class="row"><button class="btn p" type="submit">Salvar compra</button></div>`,f=>{
@@ -459,9 +473,9 @@ const catConta=c=>c.cat||(c.compra?'Compras de mercadoria':tipoC(c)==='pagar'?'O
 function editConta(id){const c=id?{...S.contas[id]}:{tipo:filtro.ctipo,desc:'',cat:'',fornecedor:'',cliente:'',valor:'',venc:hoje()};let tp=tipoC(c);
   const usadas=[...new Set([...CATD,...Object.values(S.contas).map(x=>x.cat).filter(Boolean)])];
   const body=()=>`<div class="seg"><button type="button" data-tc="pagar" class="${tp==='pagar'?'on':''}">Despesa (a pagar)</button><button type="button" data-tc="receber" class="${tp==='receber'?'on':''}">A receber</button></div>
-  ${tp==='pagar'?`<p class="help">Use para gastos que não entram no estoque: carvão, gás, aluguel, luz, funcionários.</p><label>Tipo de despesa<input name="cat" list="catd" value="${esc(c.cat||'')}" placeholder="Ex.: Carvão"><datalist id="catd">${usadas.map(x=>`<option>${esc(x)}</option>`).join('')}</datalist><small>Escolha da lista ou escreva um novo.</small></label>`:''}
-  <label>Descrição${tp==='pagar'?' (opcional)':''}<input name="desc" value="${esc(c.desc)}" placeholder="${tp==='pagar'?'Ex.: 3 sacos de 5 kg':'Ex.: Encomenda de evento'}"></label>
-  <div class="f2"><label>Valor (R$)<input name="valor" inputmode="decimal" value="${c.valor?nf(c.valor):''}"></label><label>${tp==='pagar'?'Vencimento ou data do gasto':'Vencimento'}<input type="date" name="venc" value="${esc(c.venc)}"></label></div>
+  ${tp==='pagar'?`<p class="help">Use para gastos que não entram no estoque: carvão, gás, aluguel, luz, funcionários.</p><label>Tipo de despesa<input name="cat" required list="catd" value="${esc(c.cat||'')}" placeholder="Ex.: Carvão"><datalist id="catd">${usadas.map(x=>`<option>${esc(x)}</option>`).join('')}</datalist><small>Escolha da lista ou escreva um novo.</small></label>`:''}
+  <label>Descrição${tp==='pagar'?' (opcional)':''}<input name="desc" ${tp==='receber'?'required':''} value="${esc(c.desc)}" placeholder="${tp==='pagar'?'Ex.: 3 sacos de 5 kg':'Ex.: Encomenda de evento'}"></label>
+  <div class="f2"><label>Valor (R$)<input name="valor" required inputmode="decimal" value="${c.valor?nf(c.valor):''}"></label><label>${tp==='pagar'?'Vencimento ou data do gasto':'Vencimento'}<input type="date" name="venc" required value="${esc(c.venc)}"></label></div>
   ${tp==='pagar'?`<div class="f2"><label>Fornecedor (opcional)<select name="quem">${opts(lista(S.cad.fornecedores),c.fornecedor,'—')}</select></label><label>Forma de pagamento<select name="forma">${optsF(c.forma||'','—')}</select></label></div>`:`<label>Cliente (opcional)<select name="quem">${opts(lista(S.cad.clientes),c.cliente,'—')}</select></label>`}
   ${!id?`<div class="f2"><label class="chk"><input type="checkbox" name="jap" ${c.jap?'checked':''}> ${tp==='pagar'?'Já está paga':'Já recebi'}</label>${tp==='pagar'?`<label>Repetir por quantos meses<input name="rep" inputmode="numeric" value="${c.rep||1}"><small>Ex.: aluguel, 12 meses. Deixe 1 para não repetir.</small></label>`:''}</div>`:''}
   <div class="row"><button class="btn p" type="submit">Salvar</button>${id?'<button type="button" class="btn x" id="delK">Excluir</button>':''}</div>`;
@@ -474,8 +488,19 @@ function editConta(id){const c=id?{...S.contas[id]}:{tipo:filtro.ctipo,desc:'',c
       const bt=batch();const base={tipo:tp,cat,desc,valor:r2(num(c.valor)),forma:tp==='pagar'?(c.forma||''):'',fornecedor:tp==='pagar'?f.quem.value:'',cliente:tp==='receber'?f.quem.value:''};
       if(id){bSet(bt,'contas/'+id,{...S.contas[id],...base,venc:c.venc||hoje()});commit(bt,'Salvo.');dlg.close();return}
       const n=Math.max(1,Math.min(60,Math.round(num(c.rep)||1)));const v0=c.venc||hoje();
-      for(let i=0;i<n;i++){const k=newId('contas');const pg=!!c.jap&&i===0;bSet(bt,'contas/'+k,{...base,id:k,desc:n>1?`${desc} (${i+1}/${n})`:desc,venc:addMes(v0,i),pago:pg,pagoEm:pg?hoje():'',criado:Date.now()})}
+      for(let i=0;i<n;i++){const k=newId('contas');const pg=!!c.jap&&i===0;bSet(bt,'contas/'+k,{...base,id:k,desc:n>1?`${desc} (${i+1}/${n})`:desc,venc:addMes(v0,i),pago:pg,pagoEm:pg?hoje():'',valorPago:pg?base.valor:null,criado:Date.now()})}
       commit(bt,n>1?`${n} lançamentos criados.`:'Salvo.');dlg.close()})})}
+
+function baixaConta(id){const c=S.contas[id];if(!c)return;const rc=tipoC(c)==='receber';
+  openDlg(rc?'Registrar recebimento':'Registrar pagamento',`<div class="sum"><div class="l"><span>${esc(c.desc)}</span><b>${brl(c.valor)}</b></div><div class="l"><span>Vencimento</span><b>${brDia(c.venc)}</b></div></div>
+  <div class="f2"><label>Data ${rc?'do recebimento':'do pagamento'} *<input type="date" name="dt" required value="${esc(c.pagoEm||hoje())}"></label><label>Valor ${rc?'recebido':'pago'} (R$) *<input name="vp" inputmode="decimal" required value="${nf(c.valorPago!=null&&c.valorPago!==''?c.valorPago:c.valor)}"><small id="difMsg"></small></label></div>
+  <label>Forma de pagamento<select name="forma">${optsF(c.forma||'','—')}</select></label>
+  <label>Observação<textarea name="obs" rows="2" placeholder="Ex.: pago com atraso, juros de 2%">${esc(c.obsPg||'')}</textarea></label>
+  <div class="row"><button class="btn p" type="submit">Salvar</button></div>`,f=>{
+    const dif=()=>{const d=r2(num(f.vp.value)-num(c.valor));$('#difMsg').innerHTML=!f.vp.value.trim()?'<span class="bad">Informe o valor.</span>':d>0?`<span class="bad">${brl(d)} ${rc?'a mais que o previsto':'de juros/multa'}</span>`:d<0?`<span class="ok">${brl(-d)} ${rc?'a menos que o previsto':'de desconto'}</span>`:'Igual ao valor da conta.'};
+    dif();f.addEventListener('input',dif);
+    f.addEventListener('submit',e=>{e.preventDefault();if(!f.dt.value){f.dt.focus();toast('Informe a data.');return}if(!f.vp.value.trim()||!(num(f.vp.value)>=0)){f.vp.focus();toast('Informe o valor.');return}
+      const bt=batch();bt.update(ref('contas/'+id),{pago:true,pagoEm:f.dt.value,valorPago:r2(num(f.vp.value)),forma:f.forma.value,obsPg:f.obs.value.trim(),pagoPor:S.email});commit(bt,rc?'Recebimento registrado.':'Pagamento registrado.');dlg.close()})})}
 
 /* ---- pedido de venda ---- */
 function openPedido(){const vend=x=>x.tipo==='kit'||num(x.venda)>0;let itens=[{r:'',q:1,p:0}];
@@ -483,8 +508,8 @@ function openPedido(){const vend=x=>x.tipo==='kit'||num(x.venda)>0;let itens=[{r
   const row=(it,n)=>`<div class="ing" data-n="${n}"><label>Produto<select data-k="r">${prodOpts(vend,it.r)}</select></label><div class="f3"><label>Quantidade<input data-k="q" inputmode="decimal" value="${nf(it.q,2)}"></label><label>Preço unitário<input data-k="p" inputmode="decimal" value="${it.p?nf(it.p):''}"></label><label>Subtotal<input data-k="s" disabled value="${brl(it.q*it.p)}"></label><button type="button" class="btn s x del" data-rm="${n}">Remover</button></div></div>`;
   openDlg('Novo pedido de venda',`<label>Cliente<select name="cli">${opts(cls,'','Sem cliente')}</select><small><a href="#cadastros" data-close>Cadastrar cliente</a></small></label>
   <div class="grp" style="margin:0">Itens</div><div id="its" class="list">${itens.map(row).join('')}</div><div class="row"><button type="button" class="btn" id="addIt">+ Item</button></div>
-  <div class="f2"><label>Tipo de venda<select name="tv">${opts(tvs,tvs[0]?.id,'—')}</select></label><label>Forma de entrega<select name="ent">${opts(ens,ens[0]?.id,'—')}</select></label></div>
-  <div class="f2"><label>Taxa de entrega (R$)<input name="taxa" inputmode="decimal" value="${nf(num(ens[0]?.taxa))}"></label><label>Forma de pagamento<select name="pg">${opts(pgs,pgs[0]?.id,'—')}</select></label></div>
+  <div class="f2"><label>Tipo de venda<select name="tv" required>${opts(tvs,tvs[0]?.id,'Escolha…')}</select></label><label>Forma de entrega<select name="ent" required>${opts(ens,ens[0]?.id,'Escolha…')}</select></label></div>
+  <div class="f2"><label>Taxa de entrega (R$)<input name="taxa" inputmode="decimal" value="${nf(num(ens[0]?.taxa))}"></label><label>Forma de pagamento<select name="pg" required>${opts(pgs,pgs[0]?.id,'Escolha…')}</select></label></div>
   <div class="f2"><label>Desconto<input name="desc" inputmode="decimal" placeholder="0"></label><label>Desconto em<select name="dt"><option value="R$">R$</option><option value="%">%</option></select></label></div>
   <label>Observação (opcional)<input name="obs" placeholder="Ex.: sem cebola, troco para 50"></label>
   <div class="sum" id="tot"></div><div class="row"><button class="btn p" type="submit">Salvar pedido</button></div>`,f=>{
@@ -501,7 +526,7 @@ function openPedido(){const vend=x=>x.tipo==='kit'||num(x.venda)>0;let itens=[{r
       const ch={};its.forEach(i=>baixaVenda(i.r,i.q,ch));const bt=batch();bStock(bt,ch);const pid=newId('pedidos'),mid=newId('movs');
       const n=S.pedidos.filter(p=>p.data===hoje()).length+1;
       const fp=S.cad.pagamentos[f.pg.value],dias=Math.round(num(fp?.dias)),kr=newId('contas'),liq=r2(c.tot-c.taxaPg);
-      if(c.tot>0)bSet(bt,'contas/'+kr,{id:kr,tipo:'receber',desc:`Pedido ${n}${cadNome('clientes',f.cli.value)?' · '+cadNome('clientes',f.cli.value):''}${fp?' · '+fp.nome:''}`,cliente:f.cli.value,valor:liq,bruto:c.tot,taxa:c.taxaPg,venc:isoDia(new Date(Date.now()+dias*864e5)),pago:dias<=0,pagoEm:dias<=0?hoje():'',pedido:pid,criado:Date.now()});
+      if(c.tot>0)bSet(bt,'contas/'+kr,{id:kr,tipo:'receber',desc:`Pedido ${n}${cadNome('clientes',f.cli.value)?' · '+cadNome('clientes',f.cli.value):''}${fp?' · '+fp.nome:''}`,cliente:f.cli.value,valor:liq,bruto:c.tot,taxa:c.taxaPg,venc:isoDia(new Date(Date.now()+dias*864e5)),pago:dias<=0,pagoEm:dias<=0?hoje():'',valorPago:dias<=0?liq:null,pedido:pid,criado:Date.now()});
       bSet(bt,'pedidos/'+pid,{id:pid,num:n,t:Date.now(),data:hoje(),hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),cliente:f.cli.value,itens:its,subtotal:r2(c.sub),descTipo:f.dt.value,descValor:num(f.desc.value),desconto:c.des,taxaEntrega:c.tx,total:c.tot,taxaPagamento:c.taxaPg,custo:r2(c.cst),entrega:f.ent.value,pagamento:f.pg.value,tipoVenda:f.tv.value,obs:f.obs.value.trim(),status:'ok',mov:mid,conta:kr,por:S.email,porNome:S.nome||S.email});
       bSet(bt,'movs/'+mid,movDoc('venda',`Pedido ${n}: ${its.map(i=>nf(i.q,2)+'× '+P(i.r).nome).join(', ')}`,ch,{id:mid,pedido:pid}));
       commit(bt,`Pedido ${n} salvo · ${brl(c.tot)}`);dlg.close()})})}
@@ -519,6 +544,7 @@ function verPedido(id){const p=S.pedidos.find(x=>x.id===id);if(!p)return;
 /* ---- cadastros genéricos ---- */
 const FORMAS=['Dinheiro','Pix','Cartão de débito','Cartão de crédito','Cartão de crédito parcelado','Vale-refeição / alimentação','Pago no app de entrega (iFood etc.)','Transferência bancária','Boleto','Fiado (paga depois)'];
 const optsF=(v,vazio='—')=>`<option value="">${vazio}</option>`+[...FORMAS,...(v&&!FORMAS.includes(v)?[v]:[])].map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('');
+const REQ={clientes:['nome','tel'],fornecedores:['nome'],pagamentos:['nome'],entregas:['nome'],tiposvenda:['nome']};
 const UFS='AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const dig=v=>String(v||'').replace(/\D/g,'');
 const fmtTel=v=>{const d=dig(v).slice(0,11);if(d.length<3)return d.length?'('+d:'';const dd=d.slice(0,2),r=d.slice(2);if(d.length<=10)return `(${dd}) ${r.slice(0,4)}${r.length>4?'-'+r.slice(4):''}`;return `(${dd}) ${r.slice(0,5)}-${r.slice(5)}`};
@@ -526,12 +552,12 @@ const fmtCep=v=>{const d=dig(v).slice(0,8);return d.length>5?d.slice(0,5)+'-'+d.
 const fmtDoc=v=>{const d=dig(v).slice(0,14);if(d.length<=11)return d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/(\d{3})\.(\d{3})\.(\d{3})(\d)/,'$1.$2.$3-$4');return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})/,'$1.$2.$3/$4-$5')};
 const MASK={tel:fmtTel,cep:fmtCep,doc:fmtDoc};
 const endCli=x=>[[x.rua,x.num].filter(Boolean).join(', ')+(x.comp?' – '+x.comp:''),x.bairro,[x.cidade,x.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ')||x.end||'';
-function editCad(c,id){const def=CADS[c],x=id?{...S.cad[c][id]}:{};if(x.end&&!x.rua)x.rua=x.end;
+function editCad(c,id){const def=CADS[c],x=id?{...S.cad[c][id]}:{},rq=k=>(REQ[c]||[]).includes(k)?'required':'';if(x.end&&!x.rua)x.rua=x.end;
   const campo=([k,l,t,w,lst])=>{const v=x[k]!=null?(t==='n'?nf(x[k]):x[k]):'';const sp=w==='s'?'c2':w==='m'?'c3':w==='l'?'c4':'c6';
-    if(t==='sel')return `<label class="c6">${l}<select name="${k}">${optsF(v,'Escolha…')}</select><small>Escolha da lista. Se tiver duas maquininhas, cadastre a mesma forma duas vezes com taxas diferentes.</small></label>`;
+    if(t==='sel')return `<label class="c6">${l}<select name="${k}" ${rq(k)}>${optsF(v,'Escolha…')}</select><small>Escolha da lista. Se tiver duas maquininhas, cadastre a mesma forma duas vezes com taxas diferentes.</small></label>`;
     if(t==='uf')return `<label class="${sp}">${l}<select name="${k}"><option value="">—</option>${UFS.map(u=>`<option ${u===v?'selected':''}>${u}</option>`).join('')}</select></label>`;
     const ph={tel:'(00) 00000-0000',cep:'00000-000',doc:'Só números'}[t]||'';
-    return `<label class="${sp}">${l}<input name="${k}" ${t==='n'?'inputmode="decimal"':''} ${MASK[t]?`inputmode="numeric" data-mask="${t}" autocomplete="off"`:''} placeholder="${ph}" value="${esc(v)}">${t==='cep'?'<small id="cepMsg">Digite o CEP e o endereço é preenchido sozinho.</small>':''}</label>`};
+    return `<label class="${sp}">${l}<input name="${k}" ${rq(k)} ${t==='n'?'inputmode="decimal"':''} ${MASK[t]?`inputmode="numeric" data-mask="${t}" autocomplete="off"`:''} placeholder="${ph}" value="${esc(v)}">${t==='cep'?'<small id="cepMsg">Digite o CEP e o endereço é preenchido sozinho.</small>':''}</label>`};
   const temEnd=def.f.some(f=>f[2]==='cep');
   const html=def.f.map((f,i)=>(temEnd&&f[2]==='cep'?'<div class="grp" style="margin:4px 0 -4px">Endereço</div>':'')+campo(f));
   openDlg((id?'Editar: ':'Adicionar: ')+def.s,`<div class="fg">${html.join('')}</div><div class="row"><button class="btn p" type="submit">Salvar</button>${id?'<button type="button" class="btn x" id="delX">Excluir</button>':''}</div>`,f=>{
@@ -553,7 +579,7 @@ function editCad(c,id){const def=CADS[c],x=id?{...S.cad[c][id]}:{};if(x.end&&!x.
 document.addEventListener('input',e=>{if(e.target.id==='q'&&view==='produtos'){filtro.q=e.target.value;$('#lst').innerHTML=listaProd()}if(e.target.id==='dq'){filtro.dq=e.target.value;const t=document.createElement('div');t.innerHTML=vDuvidas();$('#dlst').replaceWith(t.querySelector('#dlst'))}});
 document.addEventListener('change',e=>{if(e.target.id==='diaV'){filtro.dia=e.target.value||hoje();render()}});
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('button');if(!t)return;const d=t.dataset;if(dlg.contains(t)){if(!(d.pagar||d.reabrir))return;dlg.close()}
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;if(dlg.contains(t)){if(!(d.baixa||d.reabrir))return;dlg.close()}
   if(d.act){({pedido:openPedido,compra:()=>openCompra(d.id),op:()=>openOP(d.id),perda:()=>openAjuste('perda'),contagem:()=>openAjuste('contagem'),conta:()=>editConta(),prodnovo:()=>editProd()})[d.act]()}
   else if(d.prod){if(adm())editProd(d.prod);else toast('Só quem tem acesso Total pode alterar produtos.')}
   else if(d.ped)verPedido(d.ped);
@@ -562,8 +588,8 @@ document.addEventListener('click',async e=>{
   else if(d.ftipo!=null){filtro.tipo=d.ftipo;render()}
   else if(d.fcontas){filtro.contas=d.fcontas;render()}
   else if(d.fct){filtro.ctipo=d.fct;filtro.contas='aberto';render()}
-  else if(d.pagar){const bt=batch();bt.update(ref('contas/'+d.pagar),{pago:true,pagoEm:hoje(),pagoPor:S.email});commit(bt,'Baixa registrada.')}
-  else if(d.reabrir){const bt=batch();bt.update(ref('contas/'+d.reabrir),{pago:false,pagoEm:''});commit(bt,'Baixa desfeita.')}
+  else if(d.baixa)baixaConta(d.baixa);
+  else if(d.reabrir){const bt=batch();bt.update(ref('contas/'+d.reabrir),{pago:false,pagoEm:'',valorPago:null,obsPg:''});commit(bt,'Baixa desfeita.')}
   else if(d.econta)editConta(d.econta);
   else if(d.undo){const m=S.movs.find(x=>x.id===d.undo);if(m)confirmBtn(t,()=>{const bt=batch();bStock(bt,m.ch||{},-1);bt.delete(ref('movs/'+m.id));commit(bt,'Movimento desfeito.')})}
   else if(d.modo){S.cfg={...S.cfg,modo:d.modo};document.querySelectorAll('[data-modo]').forEach(b=>b.classList.toggle('on',b===t))}
