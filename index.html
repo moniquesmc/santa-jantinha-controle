@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle Santa Jantinha</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2b2b2b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f5f3,#141414);--ink:light-dark(#1f1f1f,#ececec);--soft:light-dark(#6a6a6a,#a3a3a3);
+--side:light-dark(#ffffff,#1b1b1b);--card:light-dark(#ffffff,#1e1e1e);--line:light-dark(#e2e2df,#2f2f2f);
+--acc:light-dark(#2b2b2b,#e6e6e6);--acct:light-dark(#fff,#141414);
+--ok:light-dark(#2f6b3a,#7fbf8a);--warn:light-dark(#8a5a00,#e0b060);--bad:light-dark(#a8291f,#f08a80);
+--tag:light-dark(#efeee9,#2a2a2a);--field:light-dark(#fff,#1a1a1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+header{background:var(--side);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px;max-width:none}
+.brand{font-size:18px;font-weight:700;margin:0;line-height:1.2}
+header small{display:block;color:var(--soft);font-size:13px}
+#sync{margin-left:auto;font-size:12px;color:var(--soft);border:1px solid var(--line);padding:3px 10px;border-radius:99px;white-space:nowrap}
+#inst{display:none}
+.hero{padding:22px 0 6px}
+.hero h1{font-size:clamp(24px,3.4vw,30px);font-weight:700;letter-spacing:-.01em;line-height:1.15;margin:0 0 4px}
+.hero p{margin:0;color:var(--soft);max-width:70ch}
+h2{font-size:17px;font-weight:700;margin:28px 0 10px}
+.muted{color:var(--soft)}
+.note{background:var(--tag);font-size:14px;padding:8px 12px;border-radius:8px;margin:10px 0}
+.est{display:inline-block;background:var(--tag);color:var(--soft);border:1px solid var(--line);font-size:11px;font-weight:600;padding:0 7px;border-radius:99px;vertical-align:middle}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:42px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn:hover{border-color:var(--soft)}
+.btn.p,.btn.a{background:var(--acc);border-color:var(--acc);color:var(--acct)}
+.btn.s{min-height:34px;padding:5px 11px;font-size:13px}
+.btn.x{color:var(--bad)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin-top:14px}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.fig b{display:block;font-size:24px;line-height:1.15}
+.fig span{font-size:13px;color:var(--soft)}
+.list{display:grid;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:5px;text-align:left;width:100%}
+button.card:hover{border-color:var(--soft)}
+.card .t{display:flex;gap:8px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.card .t strong{font-size:15px}
+.bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--soft);border-radius:99px}
+.bar i.low{background:var(--bad)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.grp{font-weight:600;margin:18px 0 8px;font-size:13px;color:var(--soft)}
+input,select,textarea{width:100%;min-height:42px;padding:8px 11px;border-radius:8px;border:1px solid var(--line);background:var(--field);font-size:16px}
+textarea{min-height:80px}
+label{display:grid;gap:4px;font-weight:600;font-size:13px}
+label small{font-weight:400;color:var(--soft)}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}
+.chk{display:flex;gap:10px;align-items:center;font-weight:600}
+.chk input{width:20px;min-height:20px;height:20px}
+.search{margin:12px 0}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--side);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0}
+nav.tabs a{display:grid;place-items:center;gap:2px;padding:8px 2px;min-height:58px;text-decoration:none;color:var(--soft);font-size:12px;font-weight:600}
+nav.tabs a svg{width:22px;height:22px}
+nav.tabs a.on{color:var(--ink)}
+@media(min-width:900px){
+ body{padding-bottom:0;padding-left:210px}
+ header{position:fixed;left:0;top:0;bottom:0;width:210px;border-bottom:0;border-right:1px solid var(--line);z-index:11}
+ header .wrap{flex-direction:column;align-items:flex-start;padding:18px 16px}
+ #sync{margin-left:0}
+ nav.tabs{top:150px;bottom:auto;right:auto;width:210px;border:0;background:transparent;z-index:12}
+ nav.tabs .wrap{grid-template-columns:1fr;gap:2px;padding:0 10px}
+ nav.tabs a{display:flex;justify-content:flex-start;gap:10px;min-height:42px;padding:8px 10px;font-size:14px;border-radius:8px}
+ nav.tabs a svg{width:18px;height:18px}
+ nav.tabs a.on{background:var(--tag)}
+ .wrap{padding:0 28px}
+ #inst{position:fixed;left:16px;bottom:16px;width:178px;z-index:12}
+}
+#inst.show{display:block}
+dialog{border:0;padding:0;width:min(680px,100%);max-height:94vh;border-radius:14px 14px 0 0;background:var(--bg);color:var(--ink);margin:auto auto 0}
+@media(min-width:700px){dialog{border-radius:14px;margin:auto}}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dh{position:sticky;top:0;background:var(--side);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px;z-index:2}
+.dh h3{margin:0;font-size:18px;font-weight:700;flex:1}
+.dh button{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:38px;padding:5px 12px;font-weight:600}
+.db{padding:16px;display:grid;gap:14px}
+.ing{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;background:var(--card)}
+.ing .f3{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr) minmax(0,.8fr) auto;gap:8px;align-items:end}
+@media(max-width:480px){.ing .f3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr)}.ing .f3 .del{grid-column:1/-1}}
+.sum{background:var(--card);border:1px solid var(--soft);border-radius:10px;padding:14px;display:grid;gap:6px}
+.sum .l{display:flex;justify-content:space-between;gap:10px}
+.sum .big{font-size:19px;font-weight:700}
+.help{font-size:13px;color:var(--soft);margin:0}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin-top:14px}
+.seg button{min-height:48px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.seg button:hover{border-color:var(--soft)}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:var(--acct)}
+.mov{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.mov small{color:var(--soft)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;z-index:20;max-width:90vw}
+.empty{padding:18px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--soft)}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0}
+summary{font-weight:600;cursor:pointer;min-height:28px}
+.pesos{margin:0;padding:8px 12px;display:grid;gap:8px}.pesos summary{font-size:13px}.pesos[open]{gap:8px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div><p class="brand">Santa Jantinha</p><small>Controle de cozinha</small></div><span id="sync">Carregando…</span></div></header>
+<button class="btn" id="inst" type="button">Instalar no computador</button>
+<div id="v">
+<div class="hero"><div class="wrap"><h1>Carregando…</h1><p>Só um instante.</p></div></div>
+</div>
+<nav class="tabs" aria-label="Seções"><div class="wrap" id="tabs"></div></nav>
+<dialog id="dlg"></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
