@@ -475,9 +475,9 @@ function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=
    zerar:()=>`<div class="panel"><p style="margin-top:0">Use isto uma vez, para apagar os testes antes de começar a lançar de verdade.</p>
     <div class="f2"><div><b>Vai ser apagado</b><ul style="margin:6px 0 0;padding-left:20px">${ZERAR.map(([,n])=>`<li>${n}</li>`).join('')}</ul></div>
     <div><b>Fica como está</b><ul style="margin:6px 0 0;padding-left:20px"><li>Produtos, fichas técnicas e fotos</li><li>Todos os cadastros (clientes, fornecedores, formas de pagamento, tipos…)</li><li>Cardápio, horários e configurações</li><li>Ideias de melhoria e equipe</li></ul></div></div>
-    <label class="chk" style="margin-top:14px"><input type="checkbox" id="zEst"> Zerar também a quantidade em estoque dos produtos (os produtos continuam cadastrados; só o número do estoque volta a 0 para você fazer a contagem inicial)</label>
+    <label class="chk" style="margin-top:14px"><input type="checkbox" id="zEst" ${zEstV?'checked':''}> Zerar também a quantidade em estoque dos produtos (os produtos continuam cadastrados; só o número do estoque volta a 0 para você fazer a contagem inicial)</label>
     <p class="help">Antes de apagar, o app baixa uma cópia de segurança de tudo para o seu computador.</p>
-    <label style="margin-top:10px">Para confirmar, escreva ZERAR<input id="zConf" autocomplete="off" placeholder="ZERAR"></label>
+    <label style="margin-top:10px">Para confirmar, escreva ZERAR<input id="zConf" autocomplete="off" autocapitalize="characters" value="${esc(zConfV)}" placeholder="ZERAR"></label>
     <div class="row" style="margin-top:12px"><button class="btn d" id="btZerar">Baixar cópia e zerar</button></div><p class="help" id="zMsg">${zRes}</p></div>`,
    duvidas:vDuvidas,
    cardapio:vCardCfg,
@@ -547,14 +547,15 @@ function vCardCfg(){const ci=S.cfg.card||{};const its=Object.entries(S.card).fil
   <label>Para quais dias pode agendar${sel('ag_dias',ag.dias,[[0,'Só para hoje'],[1,'Hoje e amanhã'],[3,'Até 3 dias à frente'],[7,'Até 7 dias à frente']])}</label></div>
   <div class="row" style="margin-top:12px"><button class="btn p" id="saveCard">Salvar</button></div></div>`}
 
-let zRes='';
+let zRes='',zConfV='',zEstV=false;
+document.addEventListener('input',e=>{if(e.target.id==='zConf')zConfV=e.target.value});document.addEventListener('change',e=>{if(e.target.id==='zEst')zEstV=e.target.checked});
 async function zerarTudo(est){const b=$('#btZerar'),m=$('#zMsg');b.disabled=true;const sm=t=>{zRes=t;const x=$('#zMsg');if(x)x.textContent=t};
   try{sm('Baixando a cópia de segurança…');const bk={feito:new Date().toISOString(),por:S.email};
     for(const [c] of [...ZERAR,['produtos'],['receitas']]){const q=await getDocs(collection(fs,c));bk[c]=q.docs.map(d=>({id:d.id,...d.data()}))}
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(bk)],{type:'application/json'}));a.download='copia-santa-jantinha-'+hoje()+'.json';document.body.appendChild(a);a.click();a.remove();
     let n=0;for(const [c,nm] of ZERAR){const ds=bk[c];for(let i=0;i<ds.length;i+=400){const bt=writeBatch(fs);ds.slice(i,i+400).forEach(d=>bt.delete(doc(fs,c,d.id)));await bt.commit();n+=Math.min(400,ds.length-i);sm(`Apagando ${nm}… (${n} itens apagados)`)}}
     if(est){const ps=bk.produtos.filter(p=>num(p.estoque)!==0);for(let i=0;i<ps.length;i+=400){const bt=writeBatch(fs);ps.slice(i,i+400).forEach(p=>bt.update(doc(fs,'produtos',p.id),{estoque:0}));await bt.commit()}}
-    sm(`Pronto! ${n} lançamentos de teste apagados${est?' e estoque zerado':''}. A cópia foi baixada para o seu computador.`);toast('Tudo zerado. Pode começar a lançar!')}
+    zConfV='';sm(`Pronto! ${n} lançamentos de teste apagados${est?' e estoque zerado':''}. A cópia foi baixada para o seu computador.`);toast('Tudo zerado. Pode começar a lançar!')}
   catch(e){console.error(e);sm('Não deu para terminar: '+(e?.message||e)+'. Tente de novo.');b.disabled=false}}
 
 /* ================= diálogos ================= */
@@ -914,7 +915,7 @@ function telaLogin(msg){S.on=false;$('#tabs').style.display='none';$('#atu').sty
   $('#login').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){if(e.code==='auth/popup-blocked')toast('O navegador bloqueou a janela de login. Permita janelas pop-up para este site e tente de novo.');else if(e.code==='auth/operation-not-supported-in-this-environment')signInWithRedirect(auth,new GoogleAuthProvider());else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('Não foi possível entrar. Tente de novo.')}};$('#sync').textContent='Desconectada'}
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let timer,rt=0;
-function rerender(){if(!S.on)return;cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{const a=document.activeElement;if(view==='cardapio'&&cardSujo)return;if(a&&(a.id==='novoEmail'||a.id==='novoNivel'||a.id==='ideiaTxt'||a.id==='dq'||a.id==='cfgCmv'||a.id==='cfgMk'))return;if(view==='produtos'&&a&&a.id==='q'){$('#lst').innerHTML=listaProd();return}render();badgeEnc()})}
+function rerender(){if(!S.on)return;cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{const a=document.activeElement;if(view==='cardapio'&&cardSujo)return;if(a&&(a.id==='novoEmail'||a.id==='novoNivel'||a.id==='ideiaTxt'||a.id==='dq'||a.id==='cfgCmv'||a.id==='cfgMk'||a.id==='zConf'))return;if(view==='produtos'&&a&&a.id==='q'){$('#lst').innerHTML=listaProd();return}render();badgeEnc()})}
 renderTabs();
 onAuthStateChanged(auth,async u=>{
   unsubs.forEach(x=>x());unsubs=[];S.ready=false;
