@@ -33,7 +33,8 @@ const CADS={
   entregas:{t:'Formas de entrega',s:'forma de entrega',f:[['nome','Nome'],['taxa','Taxa cobrada do cliente (R$)','n']]},
   tiposvenda:{t:'Tipos de venda',s:'tipo de venda',f:[['nome','Nome'],['efeito','Como entra no financeiro','efeito'],['tabela','Tabela de preço usada','tabela']]},
   tabelas:{t:'Tabelas de preço (canais de venda)',s:'tabela de preço',f:[['nome','Nome do canal (ex.: iFood)'],['taxa','Comissão do canal (%)','n']]},
-  categorias:{t:'Categorias de produto',s:'categoria',f:[['nome','Nome'],['tipo','Usada em','tipoprod']]},
+  categorias:{t:'Categorias de produto',s:'categoria',f:[['nome','Nome'],['tipo','Usada em','tipoprod'],['estacao','Estação da cozinha','estacao']]},
+  estacoes:{t:'Estações da cozinha',s:'estação',f:[['nome','Nome (ex.: Churrasqueira)'],['papel','Papel','papel']]},
   tiposdespesa:{t:'Tipos de despesa',s:'tipo de despesa',f:[['nome','Nome'],['grupo','Grupo na DRE','dre']]},
   contasfin:{t:'Contas (caixa, tesouraria, banco e maquininhas)',s:'conta',f:[['nome','Nome'],['tipo','Tipo de conta','tipofin']]}
 };
@@ -136,23 +137,44 @@ function balFinaliza(){const tab=S.cad.tiposvenda[BAL.tv]?.tabela||'';const its=
 /* ---- monitor de cozinha (KDS) ---- */
 const PREP=[['novo','A preparar'],['preparo','Preparando'],['pronto','Pronto para retirar']];
 const prepDe=p=>p.prep||(p.data===hoje()?'novo':'entregue');
+const ESTS=()=>lista(S.cad.estacoes);const estFinal=()=>ESTS().find(e=>e.papel==='final');
+const estHeur=n=>{const e=/espet|churras|grelh/i.test(n||'')?'churrasqueira':/acomp|guarn|prato|preparo|base|jantinha|marmit|por[cç]|cozinha/i.test(n||'')?'cozinha':'';return S.cad.estacoes?.[e]?e:''};
+const estCat=c=>c?(c.estacao!=null?c.estacao:estHeur(c.nome)):'';
+const estDe=p=>{if(!p)return '';const cs=lista(S.cad.categorias);const c=cs.find(c=>c.nome===p.cat&&c.tipo===p.tipo)||cs.find(c=>c.nome===p.cat);return c?estCat(c):estHeur(p.cat)};
+function partes(p){const o={};const ex=(r,q,de,d=0)=>{const x=P(r);if(!x||d>5)return;if(x.tipo==='kit'){const rc=S.rec[r];for(const it of rc?.itens||[])ex(it.r,num(it.q)*q/(num(rc.rend)||1),x.nome,d+1);return}const e=estDe(x);(o[e]=o[e]||[]).push({r,q,de})};(p.itens||[]).forEach(i=>ex(i.r,num(i.q),''));return o}
+const stE=(p,e)=>p.prepE?.[e]||'novo';
+let kdsEst=localStorage.getItem('sj-estacao')||'';
 function pedCozinha(){const ont=addDias(hoje(),-2);return S.pedidos.filter(p=>p.status!=='cancelado'&&efeitoP(p)!=='devolucao'&&p.data>=ont&&p.data<=hoje())}
 let kdsVistos=null,kdsVer=false;
 function avisaKds(){const ids=new Set(pedCozinha().filter(p=>prepDe(p)==='novo').map(p=>p.id));if(kdsVistos&&view==='cozinha'&&[...ids].some(x=>!kdsVistos.has(x))){try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=660;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.25,a.currentTime);o.start();o.stop(a.currentTime+.35)}catch(e){}}kdsVistos=ids}
-function vCozinha(){const ps=pedCozinha(),agora=Date.now();
+function vCozinha(){if(kdsEst&&!S.cad.estacoes?.[kdsEst])kdsEst='';const est=kdsEst?S.cad.estacoes[kdsEst]:null;if(est&&est.papel!=='final')return vEstacao(est);const ps=pedCozinha(),agora=Date.now();
+  const parteTag=p=>{const pt=partes(p);return ESTS().filter(e=>e.papel!=='final'&&pt[e.id]).map(e=>{const v=stE(p,e.id);return `<span class="tag ${v==='pronto'?'okt':'warn'}">${esc(e.nome)}: ${v==='pronto'?'pronto ✓':v==='preparo'?'preparando':'aguardando'}</span>`}).join('')};
+  const itensTxt=p=>{const pt=partes(p),fe=estFinal();if(!ESTS().length)return (p.itens||[]).map(it=>`<li><b>${nf(it.q,0)}×</b> ${esc(P(it.r)?.nome||'?')}</li>`).join('');
+    return (p.itens||[]).map(it=>`<li><b>${nf(it.q,0)}×</b> ${esc(P(it.r)?.nome||'?')}</li>`).join('')+(fe&&pt[fe.id]?`<li class="kmeu">Montar aqui: ${pt[fe.id].map(x=>`${fmtQ(x.q,P(x.r).un)} ${esc(P(x.r).nome)}`).join(' · ')}</li>`:'')};
   const min=p=>Math.max(0,Math.round((agora-(p.t||agora))/6e4));
   const card=p=>{const st=prepDe(p),m=min(p),i=PREP.findIndex(x=>x[0]===st);const cls=st==='pronto'?'kok':m>=35?'kbad':m>=20?'kwarn':'';
     return `<div class="kc ${cls}"><div class="kh"><b>#${esc(p.num)}</b><span>${esc(p.hora||'')}${st!=='pronto'?` · <i>${m<60?m+' min':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}</i>`:''}</span></div>
     <div class="kn">${esc(cadNome('clientes',p.cliente)||'Balcão')}${p.data!==hoje()?` <span class="tag">${brDia(p.data)}</span>`:''}${p.retirada?` <span class="tag warn">Retirar ${esc(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'às '+p.retirada)}</span>`:''}${efeitoP(p)==='brinde'?' <span class="tag">Brinde</span>':''}${p.tabela&&S.cad.tabelas?.[p.tabela]?` <span class="tag">${esc(S.cad.tabelas[p.tabela].nome)}</span>`:''}</div>
-    <ul>${(p.itens||[]).map(it=>`<li><b>${nf(it.q,0)}×</b> ${esc(P(it.r)?.nome||'?')}</li>`).join('')}</ul>${p.obs?`<p class="ko">${esc(p.obs)}</p>`:''}
+    ${parteTag(p)?`<div class="kn">${parteTag(p)}</div>`:''}<ul>${itensTxt(p)}</ul>${p.obs?`<p class="ko">${esc(p.obs)}</p>`:''}
     <div class="row"><button class="btn s" data-cmd="${esc(p.id)}" title="Imprimir comanda">Imprimir</button>${i>0?`<button class="btn s" data-prep="${esc(p.id)}" data-to="${PREP[i-1][0]}">Voltar</button>`:''}${st==='novo'?`<button class="btn p" data-prep="${esc(p.id)}" data-to="preparo">Começar preparo</button>`:st==='preparo'?`<button class="btn p" data-prep="${esc(p.id)}" data-to="pronto">Pronto</button>`:`<button class="btn ok" data-prep="${esc(p.id)}" data-to="entregue">Entregue</button>`}</div></div>`};
   const ent=ps.filter(p=>prepDe(p)==='entregue'&&p.data===hoje()).sort((a,b)=>(b.prepT||0)-(a.prepT||0));
   const espera=(S.enc||[]).filter(e=>e.status==='novo').length;
   return hero('Cozinha','Monitor de preparo: cada pedido salvo aparece aqui. Avance o pedido até "Entregue".',`<label class="chk" style="margin:0"><input type="checkbox" id="autoPr" ${autoPrint()?'checked':''}> Imprimir comanda ao salvar pedido (neste aparelho)</label><button class="btn" id="kdsFull">Tela cheia</button>`)+`<div class="wrap kds">
   ${espera?`<div class="note" style="margin-top:12px"><b>${espera} ${espera==1?'pedido online esperando':'pedidos online esperando'} aceite</b> em <a href="#vendas">Vendas</a>. Depois de aceito, ele aparece aqui.</div>`:''}
+  ${chipsEst()}
   <div class="kcols">${PREP.map(([k,n])=>{const l=ps.filter(p=>prepDe(p)===k).sort((a,b)=>(a.t||0)-(b.t||0));return `<section><h2>${n} <span class="bdg ${l.length?'':'z'}">${l.length}</span></h2>${l.map(card).join('')||'<p class="muted">Nenhum pedido.</p>'}</section>`}).join('')}</div>
   <h2 style="margin-top:22px"><button class="btn s" id="kdsEnt">${kdsVer?'Esconder':'Ver'} entregues hoje (${ent.length})</button></h2>
   ${kdsVer?`<div class="list">${ent.map(p=>`<div class="card"><div class="t"><span><b>#${esc(p.num)}</b> · ${esc(cadNome('clientes',p.cliente)||'Balcão')} · ${(p.itens||[]).map(it=>nf(it.q,0)+'× '+esc(P(it.r)?.nome||'?')).join(', ')}</span><button class="btn s" data-prep="${esc(p.id)}" data-to="pronto">Voltar para pronto</button></div></div>`).join('')||'<p class="muted">Nada entregue ainda hoje.</p>'}</div>`:''}</div>`}
+const chipsEst=()=>ESTS().length?`<div class="chips" style="margin-top:12px"><span class="muted" style="align-self:center">Esta tela é da:</span>${[...ESTS()].sort((a,b)=>(a.papel==='final')-(b.papel==='final')).map(e=>`<button class="chip ${(kdsEst||estFinal()?.id)===e.id?'on':''}" data-kest="${esc(e.id)}">${esc(e.nome)}${e.papel==='final'?' (finaliza)':''}</button>`).join('')}</div>`:'';
+function vEstacao(est){const agora=Date.now();const ps=pedCozinha().filter(p=>['novo','preparo'].includes(prepDe(p))&&partes(p)[est.id]);
+  const card=p=>{const st=stE(p,est.id),m=Math.max(0,Math.round((agora-(p.t||agora))/6e4)),i=PREP.findIndex(x=>x[0]===st);const cls=st==='pronto'?'kok':m>=35?'kbad':m>=20?'kwarn':'';
+    const its=partes(p)[est.id];const g={};its.forEach(x=>{const k=x.r;g[k]=g[k]||{r:x.r,q:0,de:new Set};g[k].q+=x.q;if(x.de)g[k].de.add(x.de)});
+    return `<div class="kc ${cls}"><div class="kh"><b>#${esc(p.num)}</b><span>${esc(p.hora||'')}${st!=='pronto'?` · <i>${m<60?m+' min':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}</i>`:''}</span></div>
+    <div class="kn">${esc(cadNome('clientes',p.cliente)||'Balcão')}${p.retirada?` <span class="tag warn">Retirar ${esc(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'às '+p.retirada)}</span>`:''}</div>
+    <ul>${Object.values(g).map(x=>`<li><b>${fmtQ(x.q,P(x.r).un==='un'?'un':P(x.r).un).replace(' un','×')}</b> ${esc(P(x.r).nome)}${x.de.size?` <small class="muted">(${[...x.de].map(esc).join(', ')})</small>`:''}</li>`).join('')}</ul>${p.obs?`<p class="ko">${esc(p.obs)}</p>`:''}
+    <div class="row">${i>0?`<button class="btn s" data-pe="${esc(p.id)}" data-est="${esc(est.id)}" data-to="${PREP[i-1][0]}">Voltar</button>`:''}${st==='novo'?`<button class="btn p" data-pe="${esc(p.id)}" data-est="${esc(est.id)}" data-to="preparo">Começar</button>`:st==='preparo'?`<button class="btn p" data-pe="${esc(p.id)}" data-est="${esc(est.id)}" data-to="pronto">Pronto: passar para ${esc(estFinal()?.nome||'a cozinha')}</button>`:`<span class="muted">Entregue para ${esc(estFinal()?.nome||'a cozinha')} montar</span>`}</div></div>`};
+  return hero(est.nome,`Só os itens da ${esc(est.nome)}. Quando terminar, toque em "Pronto": ${esc(estFinal()?.nome||'a cozinha')} monta e finaliza o pedido.`,`<button class="btn" id="kdsFull">Tela cheia</button>`)+`<div class="wrap kds">${chipsEst()}
+  <div class="kcols">${[['novo','A preparar'],['preparo','Preparando'],['pronto','Pronto, passado para '+(estFinal()?.nome||'a cozinha')]].map(([k,n])=>{const l=ps.filter(p=>stE(p,est.id)===k).sort((a,b)=>(a.t||0)-(b.t||0));return `<section><h2>${n} <span class="bdg ${l.length?'':'z'}">${l.length}</span></h2>${l.map(card).join('')||'<p class="muted">Nenhum pedido.</p>'}</section>`}).join('')}</div></div>`}
 setInterval(()=>{if(view==='cozinha'&&S.on&&!dlg.open)render()},30000);
 
 /* ================= navegação ================= */
@@ -400,7 +422,7 @@ function openMovFin(){const cs=lista(S.cad.contasfin);const op=v=>cs.map(o=>`<op
       commit(bt,'Movimentação salva.');dlg.close()})})}
 
 /* ---- cadastros ---- */
-function vCadastros(){return hero('Cadastros','Tudo o que aparece nas listas do app é cadastrado aqui: clientes, fornecedores, formas de pagamento e de entrega, tipos de venda, categorias de produto e tipos de despesa.')+`<div class="wrap">${Object.entries(CADS).map(([k,c])=>`<h2>${c.t}</h2><div class="list">${lista(S.cad[k]).map(x=>`<button class="card" ${adm()||k==='clientes'?`data-cad="${k}" data-id="${esc(x.id)}"`:'type="button" style="cursor:default"'}><div class="t"><strong>${esc(x.nome)}</strong>${x.taxa!=null&&x.taxa!==''?`<span class="muted">${k==='pagamentos'?nf(x.taxa,2)+'%':brl(x.taxa)}</span>`:''}</div>${(()=>{const t=[x.razao,x.tel,k==='clientes'?endCli(x):'',x.doc,k==='categorias'?TIPOP[x.tipo]:'',k==='tiposdespesa'?'DRE: '+DRE_G[grupoDe(x.nome)].split(' (')[0]:''].filter(Boolean).join(' · ');return t?`<small class="muted">${esc(t)}</small>`:''})()}</button>`).join('')||'<div class="empty">Nenhum cadastro.</div>'}</div>${adm()||k==='clientes'?`<div class="row" style="margin-top:8px"><button class="btn s" data-cad="${k}">+ Adicionar</button></div>`:''}`).join('')}</div>`}
+function vCadastros(){return hero('Cadastros','Tudo o que aparece nas listas do app é cadastrado aqui: clientes, fornecedores, formas de pagamento e de entrega, tipos de venda, categorias de produto e tipos de despesa.')+`<div class="wrap">${Object.entries(CADS).map(([k,c])=>`<h2>${c.t}</h2><div class="list">${lista(S.cad[k]).map(x=>`<button class="card" ${adm()||k==='clientes'?`data-cad="${k}" data-id="${esc(x.id)}"`:'type="button" style="cursor:default"'}><div class="t"><strong>${esc(x.nome)}</strong>${x.taxa!=null&&x.taxa!==''?`<span class="muted">${k==='pagamentos'?nf(x.taxa,2)+'%':brl(x.taxa)}</span>`:''}</div>${(()=>{const t=[x.razao,x.tel,k==='clientes'?endCli(x):'',x.doc,k==='categorias'?TIPOP[x.tipo]+(S.cad.estacoes?.[estCat(x)]?' · '+S.cad.estacoes[estCat(x)].nome:''):'',k==='tiposdespesa'?'DRE: '+DRE_G[grupoDe(x.nome)].split(' (')[0]:''].filter(Boolean).join(' · ');return t?`<small class="muted">${esc(t)}</small>`:''})()}</button>`).join('')||'<div class="empty">Nenhum cadastro.</div>'}</div>${adm()||k==='clientes'?`<div class="row" style="margin-top:8px"><button class="btn s" data-cad="${k}">+ Adicionar</button></div>`:''}`).join('')}</div>`}
 
 /* ---- ajustes ---- */
 const FUNDOS=[['#f5f5f3','Cinza claro (padrão)'],['#faf4e8','Creme (da logo)'],['#ffffff','Branco'],['#f6f1e7','Bege'],['#eef3f8','Azul claro'],['#eef5ee','Verde claro'],['#f8eeee','Rosa claro']];
@@ -451,6 +473,7 @@ const DUV=[
   ['Como funciona a lista de compras automática?','Na aba <a href="#compras">Compras</a>, o app junta tudo o que está no estoque mínimo ou abaixo e separa pelo fornecedor da última compra. Toque em "Copiar para WhatsApp" para mandar o pedido ao fornecedor, ou em "Lançar compra" quando a mercadoria chegar. Para funcionar, informe o estoque mínimo em cada insumo.'],
   ['Como funciona a previsão de produção?','Em <a href="#producao">Estoque e produção</a>, o app olha quanto vendeu de cada produto nos mesmos dias da semana das últimas 4 semanas, soma 10% de folga e desconta o que já tem pronto. É uma estimativa: ajuste conforme o movimento (feriado, jogo, chuva).'],
   ['Como faço a abertura e o fechamento do dia?','Na aba <a href="#caixa">Caixa</a> tem o passo a passo. Abertura: informar o troco da gaveta, conferir o estoque, produzir o previsto e abrir o cardápio para pedidos. Fechamento: entregar os pedidos da cozinha, fechar o caixa, registrar as perdas e fechar o cardápio. Cada passo feito ganha um ✓.'],
+  ['Como separo a churrasqueira da cozinha?','Em <a href="#cadastros">Cadastros</a> › Estações da cozinha já vêm a Churrasqueira (prepara uma parte) e a Cozinha (monta e finaliza). Em Cadastros › Categorias de produto, escolha a estação de cada categoria (ex.: Espetos → Churrasqueira; Acompanhamentos → Cozinha; Bebidas → nenhuma). Na aba Cozinha, cada tela escolhe a sua estação no topo: a Churrasqueira vê só os espetos (inclusive os que vêm dentro da jantinha) e toca em "Pronto: passar para Cozinha"; a Cozinha vê o pedido inteiro, sabe quando os espetos estão prontos, monta e finaliza.'],
   ['Como funciona o monitor de cozinha?','A aba <a href="#cozinha">Cozinha</a> mostra os pedidos do dia em três colunas: A preparar, Preparando e Pronto para retirar. Toque em "Começar preparo", depois em "Pronto" e, quando o cliente levar, em "Entregue". Os pedidos ficam vermelhos depois de 35 minutos esperando. Use "Tela cheia" num monitor ou tablet na cozinha; um bip toca quando chega pedido novo.'],
   ['Como uso preços diferentes no iFood?','Em <a href="#cadastros">Cadastros</a> › Tabelas de preço, crie o canal (ex.: iFood) com a comissão. Em cada produto aparece um campo para o preço nesse canal, com uma sugestão que cobre a comissão. No tipo de venda "iFood", escolha a tabela iFood: ao lançar o pedido com esse tipo, os preços já vêm certos. O cardápio digital usa sempre o preço normal.'],
   ['Onde vejo o saldo do caixa, da tesouraria e do banco?','Em <a href="#financeiro">Financeiro</a> › "Contas e saldos". As vendas entram no Caixa diário; ao fechar o caixa, o dinheiro vai para a Tesouraria e o Pix para o Banco. Os cartões ficam a receber e entram na conta da maquininha quando você dá baixa. Para depositar o dinheiro da tesouraria no banco, use "+ Movimentação" › Transferência. As contas são cadastradas em Cadastros, e em cada forma de pagamento você escolhe "Onde o dinheiro cai".'],
@@ -958,12 +981,13 @@ const slug=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().re
 function semeiaLista(c){if(!adm()||!S.cfgOk||S.cfg['lista_'+c]||Object.keys(S.cad[c]||{}).length)return;const bt=batch();
   if(c==='categorias'){const m=new Map;Object.entries(CAT).forEach(([t,a])=>a.forEach(n=>m.set(t+'|'+n,[t,n])));lista(S.prod).forEach(p=>p.cat&&m.set(p.tipo+'|'+p.cat,[p.tipo,p.cat]));
     [...m.values()].forEach(([t,n])=>{const k=slug(t+'-'+n);bSet(bt,'categorias/'+k,{id:k,nome:n,tipo:t})})}
+  else if(c==='estacoes'){[['churrasqueira','Churrasqueira','parte'],['cozinha','Cozinha','final']].forEach(([k,n,pp])=>bSet(bt,'estacoes/'+k,{id:k,nome:n,papel:pp}));}
   else if(c==='contasfin'){[['caixa-diario','Caixa diário','caixa'],['tesouraria','Tesouraria','tesouraria'],['banco','Banco','banco']].forEach(([k,n,t])=>bSet(bt,'contasfin/'+k,{id:k,nome:n,tipo:t}))}
   else{const n=new Set([...CATD,...Object.values(S.contas).map(x=>x.cat).filter(Boolean)]);n.forEach(x=>{const k=slug(x);bSet(bt,'tiposdespesa/'+k,{id:k,nome:x})})}
   bt.set(ref('cfg/geral'),{['lista_'+c]:true},{merge:true});commit(bt,'')}
 const formasCad=()=>lista(S.cad.pagamentos).map(x=>x.nome);
 const optsF=(v,vazio='—')=>`<option value="">${vazio}</option>`+[...FORMAS,...(v&&!FORMAS.includes(v)?[v]:[])].map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('');
-const REQ={clientes:['nome','tel'],fornecedores:['nome'],pagamentos:['nome'],entregas:['nome'],tiposvenda:['nome'],categorias:['nome','tipo'],tiposdespesa:['nome'],tabelas:['nome'],contasfin:['nome','tipo']};
+const REQ={clientes:['nome','tel'],fornecedores:['nome'],pagamentos:['nome'],entregas:['nome'],tiposvenda:['nome'],categorias:['nome','tipo'],tiposdespesa:['nome'],tabelas:['nome'],contasfin:['nome','tipo'],estacoes:['nome','papel']};
 const UFS='AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const dig=v=>String(v||'').replace(/\D/g,'');
 const fmtTel=v=>{const d=dig(v).slice(0,11);if(d.length<3)return d.length?'('+d:'';const dd=d.slice(0,2),r=d.slice(2);if(d.length<=10)return `(${dd}) ${r.slice(0,4)}${r.length>4?'-'+r.slice(4):''}`;return `(${dd}) ${r.slice(0,5)}-${r.slice(5)}`};
@@ -976,6 +1000,8 @@ function editCad(c,id){const def=CADS[c],x=id?{...S.cad[c][id]}:{},rq=k=>(REQ[c]
     if(t==='sel')return `<label class="c6">${l}<select name="${k}" ${rq(k)}>${optsF(String(v).split(' – ')[0],'Escolha…')}</select><small>Escolha da lista. Se tiver duas maquininhas, cadastre a mesma forma duas vezes com taxas diferentes.</small></label>`;
     if(t==='efeito')return `<label class="c6">${l}<select name="${k}">${Object.entries(EFEITOS).map(([a,b])=>`<option value="${a}" ${a===(v||(/brinde|cortesia/i.test(x.nome||'')?'brinde':/devolu/i.test(x.nome||'')?'devolucao':'normal'))?'selected':''}>${b}</option>`).join('')}</select></label>`;
     if(t==='dre')return `<label class="c6">${l}<select name="${k}"><option value="">Escolha…</option>${Object.entries(DRE_G).map(([a,b])=>`<option value="${a}" ${a===(v||DRE_PAD[x.nome]||'')?'selected':''}>${b}</option>`).join('')}</select><small>Em que linha da DRE esta despesa aparece.</small></label>`;
+    if(t==='estacao')return `<label class="c6">${l}<select name="${k}"><option value="">Nenhuma (não precisa de preparo, ex.: bebidas)</option>${lista(S.cad.estacoes).map(o=>`<option value="${esc(o.id)}" ${o.id===(x.estacao!=null?v:estHeur(x.nome))?'selected':''}>${esc(o.nome)}</option>`).join('')}</select><small>Os itens desta categoria aparecem na tela desta estação, na aba Cozinha.</small></label>`;
+    if(t==='papel')return `<label class="c6">${l}<select name="${k}" required><option value="parte" ${v!=='final'?'selected':''}>Prepara uma parte e passa adiante (ex.: Churrasqueira)</option><option value="final" ${v==='final'?'selected':''}>Monta e finaliza o pedido (ex.: Cozinha)</option></select></label>`;
     if(t==='tabela')return `<label class="c6">${l}<select name="${k}"><option value="">Preço normal (balcão, WhatsApp e cardápio)</option>${lista(S.cad.tabelas).map(o=>`<option value="${esc(o.id)}" ${o.id===v?'selected':''}>${esc(o.nome)}</option>`).join('')}</select><small>Ao escolher este tipo de venda no pedido, os preços vêm desta tabela.</small></label>`;
     if(t==='band')return `<label class="c6">${l}<select name="${k}"><option value="">Nenhuma (vale para todas)</option>${BANDS.map(b=>`<option ${b===v?'selected':''}>${b}</option>`).join('')}</select><small>Se a taxa muda por bandeira, cadastre o cartão uma vez para cada bandeira.</small></label>`;
     if(t==='contafin')return `<label class="c6">${l}<select name="${k}"><option value="">Escolha…</option>${lista(S.cad.contasfin).map(o=>`<option value="${esc(o.id)}" ${o.id===v?'selected':''}>${esc(o.nome)}</option>`).join('')}</select><small>No fechamento do caixa, o valor desta forma vai para esta conta (ex.: dinheiro → Tesouraria, Pix → Banco, cartão → conta da maquininha).</small></label>`;
@@ -1045,6 +1071,8 @@ document.addEventListener('click',async e=>{
   else if(t.id==='rTroco')openTroco();
   else if(d.hpes!=null&&t.dataset.hpes!==undefined){histSt.pes=d.hpes;render()}
   else if(t.id==='histMais'){histSt.lim+=200;carregaHist()}
+  else if(d.kest){kdsEst=d.kest===estFinal()?.id?'':d.kest;localStorage.setItem('sj-estacao',kdsEst);render()}
+  else if(d.pe){const p=S.pedidos.find(x=>x.id===d.pe);if(!p)return;const bt=batch();const u={['prepE.'+d.est]:d.to,prepT:Date.now(),prepPor:S.email};if(d.to!=='novo'&&prepDe(p)==='novo'&&!p.prep)u.prep='novo';bt.update(ref('pedidos/'+d.pe),u);commit(bt,'')}
   else if(d.prep){const bt=batch();bt.update(ref('pedidos/'+d.prep),{prep:d.to,prepT:Date.now(),prepPor:S.email});commit(bt,'')}
   else if(t.id==='kdsEnt'){kdsVer=!kdsVer;render()}
   else if(t.id==='kdsFull'){document.body.classList.toggle('kfull');if(document.body.classList.contains('kfull'))document.documentElement.requestFullscreen?.().catch(()=>{});else document.exitFullscreen?.().catch(()=>{})}
@@ -1094,7 +1122,7 @@ onAuthStateChanged(auth,async u=>{
     if(adm()){sub(query(collection(fs,'compras'),orderBy('t','desc'),limit(60)),s=>S.compras=s.docs.map(d=>({...d.data(),id:d.id})),'compras');
       sub(collection(fs,'contas'),s=>S.contas=toMap(s),'contas');
       sub(collection(fs,'extrato'),s=>S.ext=s.docs.map(d=>({...d.data(),id:d.id})),'extrato')}
-    Object.keys(CADS).forEach(c=>sub(collection(fs,c),s=>{S.cad[c]=toMap(s);if((c==='categorias'||c==='tiposdespesa'||c==='contasfin')&&s.empty&&!s.metadata.fromCache)setTimeout(()=>semeiaLista(c),1500)},c));
+    Object.keys(CADS).forEach(c=>sub(collection(fs,c),s=>{S.cad[c]=toMap(s);if((c==='categorias'||c==='tiposdespesa'||c==='contasfin'||c==='estacoes')&&s.empty&&!s.metadata.fromCache)setTimeout(()=>semeiaLista(c),1500)},c));
     sub(doc(fs,'cfg/geral'),s=>{if(s.exists())S.cfg={...S.cfg,...s.data()};if(!s.metadata.fromCache)S.cfgOk=true},'cfg');
     sub(S.dona?collection(fs,'ideias'):query(collection(fs,'ideias'),where('por','==',S.email)),s=>S.ideias=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.t||0)-(a.t||0)),'ideias')};
   sub(doc(fs,'cfg/acesso'),s=>{const d=s.exists()?s.data():{};S.acesso=d.emails||[];S.niveis=d.niveis||{};
