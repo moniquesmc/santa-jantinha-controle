@@ -654,16 +654,39 @@ async function carregaResumo(){rmSt.load=true;render();try{const ini=rmSt.mes+'-
   const get=async(a,b)=>(await getDocs(query(collection(fs,'pedidos'),where('data','>=',a),where('data','<=',b)))).docs.map(d=>d.data()).filter(p=>p.status!=='cancelado');
   const [ps,pa]=await Promise.all([get(ini,fim),get(pm,pfim)]);
   const sum=l=>{const n=l.filter(p=>efeitoP(p)==='normal');const v=l.reduce((a,p)=>a+num(p.total),0),tx=l.reduce((a,p)=>a+num(p.taxaPagamento),0),c=l.reduce((a,p)=>a+num(p.custo),0);return {n:n.length,v,tx,c,luc:v-tx-c,tk:n.length?n.reduce((a,p)=>a+num(p.total),0)/n.length:0}};
-  const prod={},pg={},dia={};ps.forEach(p=>{(p.itens||[]).forEach(i=>{const o=prod[i.r]||(prod[i.r]={q:0,v:0});o.q+=num(i.q);o.v+=num(i.q)*num(i.p)});const k=cadNome('pagamentos',p.pagamento)||'—';pg[k]=(pg[k]||0)+num(p.total);dia[p.data]=(dia[p.data]||0)+num(p.total)});
-  rmSt.res={a:sum(ps),b:sum(pa),prod:Object.entries(prod).sort((x,y)=>y[1].v-x[1].v).slice(0,8),pg:Object.entries(pg).sort((x,y)=>y[1]-x[1]),dia,ini,fim}}catch(e){console.error(e);toast('Não deu para carregar o resumo.')}rmSt.load=false;render()}
+  const prod={},pg={},dia={},hr={},tv={},diaB={};pa.forEach(p=>{const k=+p.data.slice(8);diaB[k]=(diaB[k]||0)+num(p.total)});ps.forEach(p=>{const h=parseInt(p.hora||'');if(h>=0)hr[h]=(hr[h]||0)+num(p.total);const kt=cadNome('tiposvenda',p.tipoVenda)||'Sem tipo';tv[kt]=(tv[kt]||0)+num(p.total);(p.itens||[]).forEach(i=>{const o=prod[i.r]||(prod[i.r]={q:0,v:0});o.q+=num(i.q);o.v+=num(i.q)*num(i.p)});const k=cadNome('pagamentos',p.pagamento)||'—';pg[k]=(pg[k]||0)+num(p.total);dia[p.data]=(dia[p.data]||0)+num(p.total)});
+  const dsp={};Object.values(S.contas).filter(c=>tipoC(c)==='pagar'&&!c.compra&&c.venc>=ini&&c.venc<=fim).forEach(c=>{const g=grupoDe(c.cat);dsp[g]=(dsp[g]||0)+num(c.valor)});
+  rmSt.res={a:sum(ps),b:sum(pa),prod:Object.entries(prod).sort((x,y)=>y[1].v-x[1].v).slice(0,8),pg:Object.entries(pg).sort((x,y)=>y[1]-x[1]),tv:Object.entries(tv).sort((x,y)=>y[1]-x[1]),dsp:Object.entries(dsp).sort((x,y)=>y[1]-x[1]),hr,dia,diaB,ini,fim}}catch(e){console.error(e);toast('Não deu para carregar o resumo.')}rmSt.load=false;render()}
+const GCOR=['#2f2a26','#b5482b','#c99a3d','#6b7f5a','#8a8580','#4f6d8a','#a8655c','#d6cfc6'];
+function gBarras(l,cls=''){if(!l.length)return '<p class="muted">Sem dados no período.</p>';const mx=Math.max(...l.map(x=>x[1]),1);return `<div class="gb ${cls}">${l.map(([n,v])=>`<div class="gbr"><span>${esc(n)}</span><div><i style="width:${Math.max(1,v/mx*100)}%"></i></div><b>${brl(v)}</b></div>`).join('')}</div>`}
+function gRosca(l){if(!l.length)return '<p class="muted">Sem dados no período.</p>';const tot=l.reduce((a,x)=>a+x[1],0)||1;let ac=0;const top=l.slice(0,6);if(l.length>6)top.push(['Outros',l.slice(6).reduce((a,x)=>a+x[1],0)]);
+  const seg=top.map(([n,v],i)=>{const a0=ac/tot*2*Math.PI,a1=(ac+=v)/tot*2*Math.PI,big=a1-a0>Math.PI?1:0,R=50,r=31,c=60;const P1=(A,rr)=>`${(c+rr*Math.sin(A)).toFixed(2)},${(c-rr*Math.cos(A)).toFixed(2)}`;
+    if(top.length===1)return `<circle cx="60" cy="60" r="40.5" fill="none" stroke="${GCOR[0]}" stroke-width="19"><title>${esc(n)}: ${brl(v)}</title></circle>`;
+    return `<path d="M${P1(a0,R)} A${R},${R} 0 ${big} 1 ${P1(a1,R)} L${P1(a1,r)} A${r},${r} 0 ${big} 0 ${P1(a0,r)}Z" fill="${GCOR[i%8]}" stroke="var(--card)" stroke-width="1.5"><title>${esc(n)}: ${brl(v)}</title></path>`}).join('');
+  return `<div class="grs"><svg viewBox="0 0 120 120" role="img">${seg}<text x="60" y="56" text-anchor="middle" class="gt1">total R$</text><text x="60" y="72" text-anchor="middle" class="gt2">${tot>=1e4?nf(tot/1e3,1)+' mil':nf(tot,0)}</text></svg><ul>${top.map(([n,v],i)=>`<li><i style="background:${GCOR[i%8]}"></i><span>${esc(n)}</span><b>${nf(v/tot*100,0)}%</b><small>${brl(v)}</small></li>`).join('')}</ul></div>`}
+function gHoras(hr){const ks=Object.keys(hr).map(Number);if(!ks.length)return '<p class="muted">Sem dados no período.</p>';const h0=Math.min(...ks),h1=Math.max(...ks),mx=Math.max(...Object.values(hr),1);const hs=[];for(let h=h0;h<=h1;h++)hs.push(h);
+  return `<div class="gcol">${hs.map(h=>`<div title="${h}h: ${brl(hr[h]||0)}"><b>${hr[h]?nf(hr[h],0):''}</b><i style="height:${(hr[h]||0)/mx*100}%"></i><small>${h}h</small></div>`).join('')}</div>`}
+function gLinha(r){const [y,m]=rmSt.mes.split('-').map(Number);const nd=new Date(y,m,0).getDate();const hojeD=rmSt.mes===hoje().slice(0,7)?+hoje().slice(8):nd;
+  const A=[],B=[];for(let d=1;d<=nd;d++){B.push(r.diaB[d]||0);if(d<=hojeD)A.push(r.dia[rmSt.mes+'-'+String(d).padStart(2,'0')]||0)}
+  const mx=Math.max(1,...A,...B);const sm=innerWidth<600,W=sm?380:1000,H=sm?230:230,L=sm?38:46,T=10,Bt=22;const x=d=>L+(d-1)/(Math.max(nd-1,1))*(W-L-8),yv=v=>T+(1-v/mx)*(H-T-Bt);
+  const path=l=>l.map((v,i)=>(i?'L':'M')+x(i+1).toFixed(1)+','+yv(v).toFixed(1)).join('');
+  const ticks=[0,.5,1].map(f=>`<line x1="${L}" x2="${W-8}" y1="${yv(mx*f)}" y2="${yv(mx*f)}" class="ggl"/><text x="${L-6}" y="${yv(mx*f)+4}" text-anchor="end" class="gax">${nf(mx*f,0)}</text>`).join('');
+  const xl=[1,8,15,22,nd].map(d=>`<text x="${x(d)}" y="${H-6}" text-anchor="middle" class="gax">${d}</text>`).join('');
+  const pts=A.map((v,i)=>v?`<circle cx="${x(i+1)}" cy="${yv(v)}" r="3" class="gp"><title>${i+1}/${m}: ${brl(v)}</title></circle>`:'').join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="gln" role="img">${ticks}${xl}<path d="${path(B)}" class="g2"/><path d="${path(A)}" class="g1"/>${pts}</svg>`}
 function vRelTab(){if(!rmSt.res&&!rmSt.load)setTimeout(carregaResumo,0);const r=rmSt.res;const vr=(a,b)=>b?`<small class="${a>=b?'ok':'bad'}">${a>=b?'▲':'▼'} ${nf(Math.abs(a/b-1)*100,0)}% vs mês anterior</small>`:'';
   const meses=[0,-1,-2].map(k=>addMes(hoje().slice(0,8)+'01',k).slice(0,7));const nm=m=>new Date(m+'-15').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   const mx=r?Math.max(1,...Object.values(r.dia)):1;
   return hero('Relatórios','Resumo do mês numa tela só. O detalhe fica logo abaixo, se precisar.')+`<div class="wrap"><div class="seg" style="margin-top:12px">${meses.map(m=>`<button data-rmm="${m}" class="${rmSt.mes===m?'on':''}">${nm(m)}</button>`).join('')}</div>
   ${!r?`<div class="panel" style="margin-top:12px"><p class="muted">${rmSt.load?'Carregando…':''}</p></div>`:`<div class="figs" style="margin-top:12px"><div class="fig"><b>${brl(r.a.v)}</b><span>vendido ${vr(r.a.v,r.b.v)}</span></div><div class="fig"><b>${r.a.n}</b><span>${r.a.n===1?'pedido':'pedidos'} ${vr(r.a.n,r.b.n)}</span></div><div class="fig"><b>${brl(r.a.tk)}</b><span>ticket médio ${vr(r.a.tk,r.b.tk)}</span></div><div class="fig"><b class="${r.a.luc<0?'bad':'ok'}">${brl(r.a.luc)}</b><span>lucro das vendas <span class="tag est">estimativa</span> (vendas − taxas − custo dos produtos; sem despesas) ${vr(r.a.luc,r.b.luc)}</span></div></div>
-  <div class="two"><div><h2>Produtos campeões</h2>${r.prod.length?r.prod.map(([k,o])=>`<div class="hb"><span>${esc(P(k)?.nome||'?')} <small class="muted">${nf(o.q,0)}×</small></span><div class="bar"><i style="width:${o.v/r.prod[0][1].v*100}%"></i></div><b>${brl(o.v)}</b></div>`).join(''):'<p class="muted">Sem vendas no mês.</p>'}</div>
-  <div><h2>Por forma de pagamento</h2>${r.pg.length?r.pg.map(([k,v])=>`<div class="hb"><span>${esc(k)}</span><div class="bar"><i style="width:${v/r.pg[0][1]*100}%"></i></div><b>${brl(v)}</b></div>`).join(''):'<p class="muted">Sem vendas no mês.</p>'}</div></div>
-  <h2>Vendas por dia</h2><div class="dias">${Object.keys(r.dia).sort().map(d=>`<div title="${brDia(d)}: ${brl(r.dia[d])}"><i style="height:${r.dia[d]/mx*100}%"></i><small>${d.slice(8)}</small></div>`).join('')||'<p class="muted">Sem vendas no mês.</p>'}</div>
+  <div class="gcard"><div class="gh"><h3>Vendas por dia</h3><span class="lgd"><i class="l1"></i>${esc(nm(rmSt.mes))}<i class="l2"></i>mês anterior</span></div>${gLinha(r)}</div>
+  <div class="gg">
+  <div class="gcard"><h3>Produtos campeões</h3>${gBarras(r.prod.map(([k,o])=>[(P(k)?.nome||'?')+' · '+nf(o.q,0)+'×',o.v]))}</div>
+  <div class="gcard"><h3>Vendas por horário</h3>${gHoras(r.hr)}</div>
+  <div class="gcard"><h3>Por canal (tipo de venda)</h3>${gRosca(r.tv)}</div>
+  <div class="gcard"><h3>Por forma de pagamento</h3>${gRosca(r.pg)}</div>
+  <div class="gcard"><h3>Despesas do mês por grupo</h3>${r.dsp.length?gBarras(r.dsp.map(([g,v])=>[(DRE_G[g]||g).replace(/ \(.*/,''),v]),'d'):'<p class="muted">Nenhuma despesa lançada neste mês.</p>'}<small class="muted">Contas a pagar pelo vencimento (sem compras de mercadoria).</small></div>
+  </div>
   <p class="help">Para o resultado completo com despesas, veja o relatório "DRE – resultado do mês" logo abaixo.</p>`}
   <h2>Relatório detalhado</h2>${vRelatorios()}</div>`}
 function vRelatorios(){const R=relSt,res=R.res,semPer=!REL[R.tipo][1];
