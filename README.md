@@ -3,4 +3,5 @@
 Fichas técnicas, custos, preço sugerido e estoque. Site estático (GitHub Pages) com login Google e banco Firebase (plano grátis).
 
 - `index.html` + `app.js` (gerado de `src/main.js` com esbuild, firebase 13.4.0) + `config.js` (configuração pública do Firebase).
-- Para regerar `app.js`: `npx esbuild src/main.js --bundle --format=esm --minify --target=es2020 --external:./config.js --outfile=app.js` (com `npm i firebase@13.4.0`).
+- Para regerar `app.js`: `npx esbuild src/main.js --bundle --format=esm --minify --target=es2020 --external:./config.js --define:__EMU__=false --define:__VER__='"AAAAMMDDHHMMSS"' --outfile=app.js` (com `npm i firebase@13.4.0`).
+- `ponte/worker.js`: serviço (Cloudflare Workers, plano grátis) que recebe os pedidos do iFood e grava em `delivery` no banco; o app transforma o pedido aceito em venda. Segredos ficam só na Cloudflare: `IFOOD_CLIENT_ID`, `IFOOD_CLIENT_SECRET`, `FIREBASE_CONTA`. Variável opcional `PRESENCA=sim`: a ponte também mantém a loja online (sem ela, quem mantém é o Gestor de Pedidos).
