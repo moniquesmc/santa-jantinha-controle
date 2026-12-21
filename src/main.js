@@ -680,6 +680,7 @@ const DUV=[
  ['Compras e financeiro',[
   ['Como lanço uma compra?','Em <a href="#compras">Compras</a>, toque em "Nova compra", escolha o fornecedor, os itens, a quantidade e o valor. O estoque aumenta na hora. Se marcar "atualizar custo", o custo do produto passa a ser o preço desta compra.'],
   ['Para onde vai a compra depois que eu salvo?','Para o estoque e para o <a href="#financeiro">Financeiro</a>. A prazo: escolha o número de parcelas e o app cria uma conta a pagar por mês em "Em aberto". Paga na hora: ela entra em "Pagas" e o valor sai do saldo da conta que você escolher (caixa, tesouraria ou banco). Em Compras, cada compra mostra a situação dela no Financeiro.'],
+  ['Errei o pagamento da compra. Como corrijo?','Em <a href="#compras">Compras</a>, toque na compra e depois em "Editar pagamento da compra". Dá para trocar a forma de pagamento, a data, a conta de onde saiu, o vencimento, o número de parcelas e mudar entre a prazo e já paga. O Financeiro e o saldo se acertam sozinhos. Itens, valores, estoque e parcelas já pagas não mudam.'],
   ['Onde lanço carvão, gás, aluguel e outros gastos?','Esses gastos não são produtos, porque não entram no estoque. Lance em <a href="#financeiro">Financeiro</a> › "Nova despesa". Escolha o tipo (carvão, gás, aluguel…), o valor e a data. Marque "Já está paga" se já pagou. Para gastos fixos, como aluguel, use "Repetir por quantos meses". No fim da página aparece quanto foi gasto no mês em cada tipo.'],
   ['Como marco uma conta como paga ou recebida?','Em Financeiro, toque em "Pagar" (ou "Receber"). Informe a data, o valor que foi pago de verdade e, se quiser, uma observação. Se o valor for diferente, o app mostra os juros ou o desconto. As contas já pagas ficam na aba "Pagas". Se faltar a data ou o valor, a conta fica em vermelho até alguém completar.']]],
  ['Vendas',[
@@ -1095,10 +1096,18 @@ function openAjuste(tipo,pre){const ps=lista(S.prod).filter(p=>p.tipo!=='kit');
 /* ---- compra ---- */
 const optsFin=v=>`<option value="">Não informar</option>${lista(S.cad.contasfin).map(o=>`<option value="${esc(o.id)}" ${o.id===v?'selected':''}>${esc(o.nome)}</option>`).join('')}`;
 /* compra paga na hora: entra no Financeiro já paga e, se a conta foi informada, sai do saldo dela */
-function contaVista(bt,c,cf){const k=newId('contas'),desc=`${cadNome('fornecedores',c.fornecedor)||'Compra'}${c.nota?' · nota '+c.nota:''}`,valor=r2(num(c.total));
-  bSet(bt,'contas/'+k,{id:k,tipo:'pagar',forma:c.forma||'',desc,fornecedor:c.fornecedor||'',valor,venc:c.data,pago:true,pagoEm:c.data,valorPago:valor,pagoPor:S.email,contaFin:cf||'',compra:c.id,criado:Date.now()});
-  if(cf)bSet(bt,'extrato/ct_'+k,{id:'ct_'+k,conta:cf,tipo:'sai',valor,data:c.data,desc:'Pago: '+desc,origem:'conta',ref:k,t:Date.now(),por:S.email,porNome:S.nome||S.email});
-  return k}
+function contaVista(bt,c,cf,valor=r2(num(c.total)),dt=c.data){const k=newId('contas'),desc=`${cadNome('fornecedores',c.fornecedor)||'Compra'}${c.nota?' · nota '+c.nota:''}`;
+  const ct={id:k,tipo:'pagar',forma:c.forma||'',desc,fornecedor:c.fornecedor||'',valor,venc:dt,pago:true,pagoEm:dt,valorPago:valor,pagoPor:S.email,contaFin:cf||'',compra:c.id,criado:Date.now()};
+  bSet(bt,'contas/'+k,ct);if(cf)extPago(bt,ct);return k}
+const extPago=(bt,c)=>bSet(bt,'extrato/ct_'+c.id,{id:'ct_'+c.id,conta:c.contaFin,tipo:'sai',valor:r2(num(c.valorPago)),data:c.pagoEm,desc:'Pago: '+c.desc,origem:'conta',ref:c.id,t:Date.now(),por:S.email,porNome:S.nome||S.email});
+/* compra a prazo: uma conta a pagar por mês (ja = parcelas anteriores já pagas) */
+function contasPrazo(bt,c,valor,n,venc,ja=0){const ks=[],fn=cadNome('fornecedores',c.fornecedor)||'Compra';let resto=valor;
+  for(let i=0;i<n;i++){const v=i===n-1?r2(resto):r2(valor/n);resto-=v;const k=newId('contas');ks.push(k);bSet(bt,'contas/'+k,{id:k,tipo:'pagar',forma:c.forma||'',desc:`${fn}${n+ja>1?` (${i+1+ja}/${n+ja})`:''}${c.nota?' · nota '+c.nota:''}`,fornecedor:c.fornecedor||'',valor:v,venc:addMes(venc,i),pago:false,compra:c.id,criado:Date.now()})}
+  return ks}
+/* na compra paga na hora, a última conta é a do pagamento à vista; as outras pagas são parcelas já quitadas */
+const contaAv=c=>{const x=c.pago&&S.contas[(c.contas||[]).at(-1)];return x&&x.pago?x:null};
+const parcPagas=c=>contasDe(c).filter(x=>x.pago&&x!==contaAv(c));
+function delConta(bt,k){bt.delete(ref('contas/'+k));if(S.contas[k]?.contaFin)bt.delete(ref('extrato/ct_'+k))}
 const contasDe=c=>(c.contas||[]).map(k=>S.contas[k]).filter(Boolean);
 const semFin=()=>S.compras.filter(c=>c.pago&&num(c.total)>0&&!(c.contas||[]).length);
 function sitCompra(c){if(!(num(c.total)>0))return '<span class="bad">Sem valor: não foi para o Financeiro</span>';const cs=contasDe(c);if(!cs.length)return '<span class="bad">Ainda não está no Financeiro</span>';
@@ -1139,7 +1148,7 @@ function openCompra(pre,fornPre){let itens=Array.isArray(pre)?pre.map(x=>({r:x.r
       for(const i of its){add(ch,i.r,i.q);if(f.up.checked&&i.v>0){ch[i.r].p0=num(P(i.r).custo);ch[i.r].p1=r6(i.v/i.q)}}
       for(const[k,c]of Object.entries(ch)){const u={estoque:increment(r6(c.d))};if(c.p1!=null){u.custo=c.p1;u.pago=c.p1;u.qtdc=1}bt.update(ref('produtos/'+k),u)}
       const contas=[];const fn=cadNome('fornecedores',fornId)||'Compra';
-      if(pg==='prazo'&&total>0){const n=Math.max(1,Math.round(num(f.parc.value)||1));let resto=total;for(let i=0;i<n;i++){const v=i===n-1?r2(resto):r2(total/n);resto-=v;const k=newId('contas');contas.push(k);bSet(bt,'contas/'+k,{id:k,tipo:'pagar',forma:f.forma.value,desc:`${fn}${n>1?` (${i+1}/${n})`:''}${f.nota.value.trim()?' · nota '+f.nota.value.trim():''}`,fornecedor:fornId,valor:v,venc:addMes(f.venc.value||hoje(),i),pago:false,compra:cid,criado:Date.now()})}}
+      if(pg==='prazo')contas.push(...contasPrazo(bt,{id:cid,fornecedor:fornId,nota:f.nota.value.trim(),forma:f.forma.value},total,Math.max(1,Math.round(num(f.parc.value)||1)),f.venc.value||hoje()));
       const mid=newId('movs'),cp={id:cid,t:Date.now(),data:f.data.value||hoje(),fornecedor:fornId,nota:f.nota.value.trim(),forma:f.forma.value,itens:its,total,pago:pg==='vista',contas,mov:mid,por:S.email},cf=f.cfin.value;
       if(cp.pago)contas.push(contaVista(bt,cp,cf));bSet(bt,'compras/'+cid,cp);
       its.forEach(i=>{const [lk,ld]=loteDoc(i.r,i.q,i.lote||(f.nota.value.trim()?'Nota '+f.nota.value.trim():'Compra'),i.val,'compra',cid);bSet(bt,'lotes/'+lk,ld)});
@@ -1152,8 +1161,34 @@ function verCompra(id){const c=S.compras.find(x=>x.id===id);if(!c){toast('Compra
   openDlg('Compra',`<div class="sum"><div class="l"><span>Fornecedor</span><b>${esc(cadNome('fornecedores',c.fornecedor)||'Sem fornecedor')}</b></div>${S.cad.fornecedores?.[c.fornecedor]?.razao?`<div class="l"><span>Razão social</span><b>${esc(S.cad.fornecedores[c.fornecedor].razao)}</b></div>`:''}<div class="l"><span>Data</span><b>${brDia(c.data)}</b></div>${c.nota?`<div class="l"><span>Nota</span><b>${esc(c.nota)}</b></div>`:''}
   ${(c.itens||[]).map(i=>{const p=P(i.r);return `<div class="l"><span>${esc(p?.nome||'?')} · ${fmtQ(i.q,p?.un||'')}</span><b>${brl(i.v)}</b></div>`}).join('')}<div class="l big"><span>Total</span><span>${brl(c.total)}</span></div></div>
   ${cs.length?`<div class="grp" style="margin:0">No Financeiro</div><div class="list">${cs.map(x=>cardConta(x,-1)).join('')}</div>`:''}
-  <div class="row"><button type="button" class="btn x" id="delC">Excluir compra (desfaz o estoque)</button></div>`,f=>{
-    f.querySelector('#delC').addEventListener('click',e=>{if(!c.pago&&cs.some(x=>x.pago)){toast('Há parcela paga. Desfaça o pagamento antes.');return}confirmBtn(e.target,()=>{const m=S.movs.find(x=>x.id===c.mov);const ch={};(c.itens||[]).forEach(i=>add(ch,i.r,i.q));const bt=batch();bStock(bt,m?.ch||ch,-1,true);(c.contas||[]).forEach(k=>{bt.delete(ref('contas/'+k));if(S.contas[k]?.contaFin)bt.delete(ref('extrato/ct_'+k))});bt.delete(ref('compras/'+c.id));if(c.mov)bt.delete(ref('movs/'+c.mov));commit(bt,'Compra excluída.');dlg.close()})})})}
+  <div class="row"><button type="button" class="btn p" id="edPg">Editar pagamento da compra</button><button type="button" class="btn x" id="delC">Excluir compra (desfaz o estoque)</button></div>`,f=>{
+    f.querySelector('#edPg').addEventListener('click',()=>{dlg.close();editPagCompra(id)});
+    f.querySelector('#delC').addEventListener('click',e=>{if(parcPagas(c).length){toast('Há parcela paga. Desfaça o pagamento antes.');return}confirmBtn(e.target,()=>{const m=S.movs.find(x=>x.id===c.mov);const ch={};(c.itens||[]).forEach(i=>add(ch,i.r,i.q));const bt=batch();bStock(bt,m?.ch||ch,-1,true);(c.contas||[]).forEach(k=>delConta(bt,k));bt.delete(ref('compras/'+c.id));if(c.mov)bt.delete(ref('movs/'+c.mov));commit(bt,'Compra excluída.');dlg.close()})})})}
+
+/* muda só o pagamento: itens, valores, estoque e parcelas já pagas ficam como estão */
+function editPagCompra(id){const c=S.compras.find(x=>x.id===id);if(!c)return;const av=contaAv(c),pagas=parcPagas(c),ab=contasDe(c).filter(x=>!x.pago).sort((a,b)=>a.venc.localeCompare(b.venc));
+  const jaPg=r2(pagas.reduce((a,x)=>a+num(x.valor),0)),resta=r2(num(c.total)-jaPg);
+  if(!(resta>0)){toast(num(c.total)>0?'Todas as parcelas já foram pagas. Toque em "Editar pagamento" ou "Desfazer" na parcela.':'Esta compra está sem valor, não há pagamento para editar.');return}
+  let pg=av||(c.pago&&!ab.length)?'vista':'prazo';const cf0=av?av.contaFin||'':contaTipo('banco')?.id;
+  openDlg('Editar pagamento da compra',`<div class="sum"><div class="l"><span>${esc(cadNome('fornecedores',c.fornecedor)||'Sem fornecedor')}${c.nota?' · nota '+esc(c.nota):''}</span><b>${brl(c.total)}</b></div>${jaPg?`<div class="l"><span>${pagas.length} ${pagas.length==1?'parcela já paga (não muda)':'parcelas já pagas (não mudam)'}</span><b>${brl(jaPg)}</b></div><div class="l big"><span>Falta pagar</span><span>${brl(resta)}</span></div>`:''}</div>
+  <p class="help">Aqui muda só o pagamento. Os itens, os valores e o estoque continuam iguais.</p>
+  <div class="seg"><button type="button" data-pg="prazo" class="${pg==='prazo'?'on':''}">A prazo (gera contas a pagar)</button><button type="button" data-pg="vista" class="${pg==='vista'?'on':''}">Já está paga</button></div>
+  <label>Forma de pagamento<select name="forma" required>${optsLista(formasCad(),(av||ab[0])?.forma||c.forma||'')}</select></label>
+  <div class="f2" id="prz"><label>1º vencimento<input type="date" name="venc" value="${esc(ab[0]?.venc||addMes(hoje(),1))}"></label><label>Parcelas (mensais)<input name="parc" inputmode="numeric" value="${ab.length||1}"></label></div>
+  <div class="f2" id="avs"><label>Data do pagamento<input type="date" name="dt" value="${esc(av?.pagoEm||(c.pago?c.data:hoje()))}"></label><label>Saiu de qual conta<select name="cfin">${optsFin(cf0)}</select><small>O valor sai do saldo e aparece no extrato desta conta.</small></label></div>
+  <div class="sum" id="tot"></div>
+  <div class="row"><button class="btn p" type="submit">Salvar pagamento</button></div>`,f=>{
+    const nParc=()=>Math.max(1,Math.min(60,Math.round(num(f.parc.value)||1)));
+    const mostra=()=>{f.querySelector('#prz').hidden=pg!=='prazo';f.querySelector('#avs').hidden=pg!=='vista';const n=nParc();f.querySelector('#tot').innerHTML=pg==='prazo'?`<div class="l"><span>${n} ${n==1?'parcela':'parcelas'} de</span><b>${brl(resta/n)}</b></div>`:`<div class="l"><span>Pago</span><b>${brl(av?av.valorPago:resta)}</b></div>`};
+    mostra();f.addEventListener('input',mostra);
+    f.forma.addEventListener('change',()=>{const fp=lista(S.cad.pagamentos).find(x=>x.nome===f.forma.value);if(fp)f.cfin.value=destFp(fp)});
+    f.addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(!b)return;pg=b.dataset.pg;dlgSujo=true;f.querySelectorAll('[data-pg]').forEach(x=>x.classList.toggle('on',x===b));mostra()});
+    f.addEventListener('submit',e=>{e.preventDefault();const campo=pg==='prazo'?f.venc:f.dt;if(!campo.value){campo.focus();toast('Informe a data.');return}
+      const bt=batch(),c2={...c,forma:f.forma.value},cf=f.cfin.value,manter=pagas.map(x=>x.id);let novas;
+      if(pg==='vista'&&av){const ct={...av,forma:c2.forma,pagoEm:f.dt.value,contaFin:cf,pagoPor:S.email};bSet(bt,'contas/'+av.id,ct);if(cf)extPago(bt,ct);else if(av.contaFin)bt.delete(ref('extrato/ct_'+av.id));novas=[av.id]}
+      else{(c.contas||[]).filter(k=>!manter.includes(k)).forEach(k=>delConta(bt,k));novas=pg==='vista'?[contaVista(bt,c2,cf,resta,f.dt.value)]:contasPrazo(bt,c2,resta,nParc(),f.venc.value,pagas.length)}
+      bt.update(ref('compras/'+c.id),{forma:c2.forma,pago:pg==='vista',contas:[...manter,...novas],pagEdit:Date.now(),pagEditPor:S.email});
+      commit(bt,'Pagamento da compra alterado.');dlg.close()})})}
 
 /* ---- conta avulsa ---- */
 const EFEITOS={normal:'Venda normal (entra dinheiro)',brinde:'Brinde / cortesia (sai do estoque, sem valor)',devolucao:'Devolução (dinheiro volta ao cliente, entra negativo)'};
