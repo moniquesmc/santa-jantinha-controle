@@ -1,5 +1,5 @@
 import {initializeApp} from 'firebase/app';
-import {connectFirestoreEmulator,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,query,orderBy,limit,writeBatch,increment,getDocs,where} from 'firebase/firestore';
+import {connectFirestoreEmulator,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,query,orderBy,limit,writeBatch,increment,getDocs,where,runTransaction} from 'firebase/firestore';
 import {connectAuthEmulator,signInWithCredential,getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseConfig,DONA_HASH} from './config.js';
 
@@ -48,7 +48,7 @@ const destFp=fp=>{if(fp?.conta&&S.cad.contasfin[fp.conta])return fp.conta;const 
 const saldoFin=id=>(S.ext||[]).filter(x=>x.conta===id).reduce((a,x)=>a+(x.tipo==='sai'?-1:1)*num(x.valor),0);
 const adm=()=>S.dona||S.nivel==='total';
 const NIVEIS={total:['Total','Vê e mexe em tudo, inclusive custos, financeiro, relatórios e equipe.'],func:['Funcionário','Faz pedidos, produção, perdas, contagem e cadastra clientes. Não vê custos, financeiro, compras, relatórios nem equipe.']};
-const S={fotos:{},lotes:[],caixas:{},card:{},prod:{},rec:{},movs:[],compras:[],contas:{},pedidos:[],cad:{},niveis:{},nivel:'',email:'',nome:'',dona:false,acesso:[],cfg:{modo:'cmv',cmv:40,markup:3},ready:false,on:false};
+const S={del:[],nuvem:new Set(),fotos:{},lotes:[],caixas:{},card:{},prod:{},rec:{},movs:[],compras:[],contas:{},pedidos:[],cad:{},niveis:{},nivel:'',email:'',nome:'',dona:false,acesso:[],cfg:{modo:'cmv',cmv:40,markup:3},ready:false,on:false};
 Object.keys(CADS).forEach(k=>S.cad[k]={});
 let view='inicio',filtro={q:'',tipo:'',dia:hoje(),contas:'aberto',ctipo:'pagar'};
 
@@ -69,6 +69,7 @@ function baixaVenda(id,q,ch={},d=0){const p=P(id);if(!p||d>6)return ch;if(p.tipo
 function baixaOP(id,q){const ch={},r=S.rec[id];if(!r)return ch;const k=q/(num(r.rend)||1);for(const it of r.itens||[])add(ch,it.r,-num(it.q)*(num(it.fc)||1)*k);add(ch,id,q);return ch}
 const chTxt=ch=>Object.entries(ch).filter(([k])=>P(k)).map(([k,c])=>`${P(k).nome} ${c.d>0?'+':'−'}${fmtQ(Math.abs(c.d),P(k).un)}`).join(', ');
 const cadNome=(c,id)=>S.cad[c][id]?.nome||'';
+const cliP=p=>cadNome('clientes',p.cliente)||p.cliNome||'';
 const tipoC=c=>c.tipo==='receber'?'receber':'pagar';
 
 /* ================= banco ================= */
@@ -93,7 +94,7 @@ function proxVal(pid){return saldoLotes(pid).filter(l=>l.val).map(l=>l.val).sort
 function lotesAlerta(){const lim=addDias(hoje(),3),o=[];lista(S.prod).forEach(p=>{if(p.tipo==='kit')return;saldoLotes(p.id).forEach(l=>{if(l.val&&l.val<=lim)o.push({...l,p})})});return o.sort((a,b)=>a.val.localeCompare(b.val))}
 function loteDoc(prod,q,lote,val,orig,refId){const k=newId('lotes');return [k,{id:k,prod,q:r6(q),lote:lote||'',val:val||'',orig,ref:refId||'',t:Date.now(),dia:hoje(),por:S.email}]}
 const ehDinheiro=id=>/dinheiro/i.test(cadNome('pagamentos',id)||'');
-function vendasDia(dia){return S.pedidos.filter(p=>p.data===dia&&p.status!=='cancelado')}
+function vendasDia(dia){return S.pedidos.filter(p=>p.data===dia&&p.status!=='cancelado'&&!delCanc(p))}
 function resumoDia(dia){const ps=vendasDia(dia);const tot=ps.reduce((a,p)=>a+num(p.total),0),tx=ps.reduce((a,p)=>a+num(p.taxaPagamento),0),c=ps.reduce((a,p)=>a+num(p.custo),0),te=ps.reduce((a,p)=>a+num(p.taxaEntrega),0);const nr=ps.filter(p=>efeitoP(p)==='normal'),tn=nr.reduce((a,p)=>a+num(p.total),0);return {n:nr.length,tot,tx,c,te,liq:tot-tx,lucro:tot-tx-c,ticket:nr.length?tn/nr.length:0}}
 const cxF=d=>S.caixas[d]?.t?S.caixas[d]:null;
 function movDoc(tipo,desc,ch,extra={}){return {tipo,t:Date.now(),dia:agora(),desc,ch,por:S.email,porNome:S.nome||S.email,...extra}}
@@ -101,11 +102,11 @@ function movDoc(tipo,desc,ch,extra={}){return {tipo,t:Date.now(),dia:agora(),des
 /* ---- comanda (impressora térmica pelo navegador) ---- */
 const autoPrint=()=>localStorage.getItem('sj-autoprint')==='1';
 function imprimeComanda(p){if(!p)return;const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
-  const cli=cadNome('clientes',p.cliente),tb=S.cad.tabelas?.[p.tabela]?.nome;
+  const cli=cliP(p),tb=S.cad.tabelas?.[p.tabela]?.nome;
   const html=`<!doctype html><html><head><meta charset="utf-8"><title>Comanda ${esc(p.num)}</title><style>@page{size:80mm auto;margin:3mm}body{font:14px/1.35 Arial,sans-serif;width:72mm;margin:0;color:#000}h1{font-size:15px;text-align:center;margin:0 0 2px}.n{font-size:30px;font-weight:800;text-align:center;margin:2px 0}.c{text-align:center}hr{border:0;border-top:1px dashed #000;margin:6px 0}.it{font-size:17px;font-weight:700;margin:3px 0}.o{border:1px solid #000;padding:4px;font-weight:700;margin-top:4px}.t{display:flex;justify-content:space-between}</style></head><body>
   <h1>SANTA JANTINHA</h1><div class="c">Comanda de cozinha</div><div class="n">#${esc(p.num)}</div><div class="c">${brDia(p.data)} · ${esc(p.hora||'')}</div><hr>
-  ${cli?`<div><b>Cliente:</b> ${esc(cli)}</div>`:''}${tb?`<div><b>Canal:</b> ${esc(tb)}</div>`:''}${p.retirada?`<div><b>Retirar:</b> ${esc(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'hoje às '+p.retirada)}</div>`:''}<div><b>Entrega:</b> ${esc(cadNome('entregas',p.entrega)||'—')}</div><hr>
-  ${(p.itens||[]).map(i=>`<div class="it">${nf(i.q,0)}x ${esc(P(i.r)?.nome||'?')}</div>`).join('')}${p.obs?`<div class="o">OBS: ${esc(p.obs)}</div>`:''}<hr>
+  ${cli?`<div><b>Cliente:</b> ${esc(cli)}</div>`:''}${p.canal?`<div class="n">${esc(CANAL[p.canal]||p.canal)} ${esc(p.canalNum||'')}</div>`:tb?`<div><b>Canal:</b> ${esc(tb)}</div>`:''}${p.codColeta?`<div><b>Código de coleta:</b> ${esc(p.codColeta)}</div>`:''}${p.retirada?`<div><b>Retirar:</b> ${esc(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'hoje às '+p.retirada)}</div>`:''}<div><b>Entrega:</b> ${esc(cadNome('entregas',p.entrega)||'—')}</div><hr>
+  ${(p.itens||[]).map(i=>`<div class="it">${nf(i.q,0)}x ${esc(P(i.r)?.nome||i.nome||'?')}</div>${i.obs?`<div class="o">${esc(i.obs)}</div>`:''}`).join('')}${p.obs?`<div class="o">OBS: ${esc(p.obs)}</div>`:''}<hr>
   <div class="t"><span>Total</span><b>${brl(p.total)}</b></div><div class="t"><span>Pagamento</span><span>${esc(cadNome('pagamentos',p.pagamento)||'—')}</span></div></body></html>`;
   fr.contentDocument.open();fr.contentDocument.write(html);fr.contentDocument.close();setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){}setTimeout(()=>fr.remove(),60000)},300)}
 
@@ -135,7 +136,7 @@ function openBusca(){BS.cache={};openDlg('Buscar',`<input id="bq" type="search" 
     const val=x=>vn!=null&&Math.abs(num(x)-vn)<0.005;const has=(...xs)=>!t||xs.some(x=>norm(x).includes(t));
     const out=[];const it=(tag,tit,sub,attr)=>out.push(`<button type="button" class="card" ${attr||''}><div class="t"><strong>${esc(tit)}</strong><span class="tag">${tag}</span></div>${sub?`<small class="muted">${esc(sub)}</small>`:''}</button>`);
     const on=k=>!T||T===k;const L=fx?200:12;
-    if(on('ped'))D.ped.filter(p=>!t||String(p.num)===t||val(p.total)||has(cadNome('clientes',p.cliente),p.obs,(p.itens||[]).map(i=>P(i.r)?.nome).join(' '),cadNome('pagamentos',p.pagamento))).slice(0,L).forEach(p=>it('Pedido',`Pedido ${p.num} · ${brDia(p.data)} ${p.hora||''}`,[cadNome('clientes',p.cliente)||'Sem cliente',brl(p.total),(p.itens||[]).map(i=>nf(i.q,0)+' '+(P(i.r)?.nome||'?')).join(', '),p.status==='cancelado'?'CANCELADO':''].filter(Boolean).join(' · '),`data-bgo="ped" data-bid="${esc(p.id)}"`));
+    if(on('ped'))D.ped.filter(p=>!t||String(p.num)===t||val(p.total)||has(cliP(p),p.obs,(p.itens||[]).map(i=>P(i.r)?.nome).join(' '),cadNome('pagamentos',p.pagamento))).slice(0,L).forEach(p=>it('Pedido',`Pedido ${p.num} · ${brDia(p.data)} ${p.hora||''}`,[cliP(p)||'Sem cliente',brl(p.total),(p.itens||[]).map(i=>nf(i.q,0)+' '+(P(i.r)?.nome||i.nome||'?')).join(', '),p.status==='cancelado'?'CANCELADO':''].filter(Boolean).join(' · '),`data-bgo="ped" data-bid="${esc(p.id)}"`));
     if(on('prod')&&t)lista(S.prod).filter(p=>has(p.nome,p.cat)).slice(0,10).forEach(p=>it('Produto',p.nome,[TIPOP[p.tipo],p.cat,num(p.venda)?brl(p.venda):'',p.tipo!=='kit'?'estoque '+fmtQ(p.estoque,p.un):''].filter(Boolean).join(' · '),`data-bgo="prod" data-bid="${esc(p.id)}"`));
     if(on('cli')&&t)lista(S.cad.clientes).filter(c=>has(c.nome)||(t.replace(/\D/g,'').length>=4&&dig(c.tel).includes(t.replace(/\D/g,'')))).slice(0,8).forEach(c=>it('Cliente',c.nome,[c.tel,endCli(c)].filter(Boolean).join(' · '),`data-bgo="cad" data-bc="clientes" data-bid="${esc(c.id)}"`));
     if(on('estq'))D.movs.filter(m=>m.tipo!=='venda'||T==='estq').filter(m=>has(m.desc,m.obs,m.porNome,TIPOM[m.tipo])).slice(0,L).forEach(m=>it(TIPOM[m.tipo]||'Estoque',m.desc,[m.dia,m.porNome?'por '+m.porNome:'',m.obs].filter(Boolean).join(' · ')));
@@ -188,39 +189,41 @@ const ESTS=()=>lista(S.cad.estacoes);const estFinal=()=>ESTS().find(e=>e.papel==
 const estHeur=n=>{const e=/espet|churras|grelh/i.test(n||'')?'churrasqueira':/acomp|guarn|prato|preparo|base|jantinha|marmit|por[cç]|cozinha/i.test(n||'')?'cozinha':'';return S.cad.estacoes?.[e]?e:''};
 const estCat=c=>c?(c.estacao!=null?c.estacao:estHeur(c.nome)):'';
 const estDe=p=>{if(!p)return '';const cs=lista(S.cad.categorias);const c=cs.find(c=>c.nome===p.cat&&c.tipo===p.tipo)||cs.find(c=>c.nome===p.cat);return c?estCat(c):estHeur(p.cat)};
-function partes(p){const o={};const ex=(r,q,de,d=0)=>{const x=P(r);if(!x||d>5)return;if(x.tipo==='kit'){const rc=S.rec[r];for(const it of rc?.itens||[])ex(it.r,num(it.q)*q/(num(rc.rend)||1),x.nome,d+1);return}const e=estDe(x);(o[e]=o[e]||[]).push({r,q,de})};(p.itens||[]).forEach(i=>ex(i.r,num(i.q),''));return o}
+function partes(p){const o={};const ex=(r,q,de,d=0)=>{const x=P(r);if(!x||d>5)return;if(x.tipo==='kit'){const rc=S.rec[r];for(const it of rc?.itens||[])ex(it.r,num(it.q)*q/(num(rc.rend)||1),x.nome,d+1);return}const e=estDe(x);(o[e]=o[e]||[]).push({r,q,de})};(p.itens||[]).forEach(i=>{if(P(i.r))ex(i.r,num(i.q),'');else if(i.nome){const e=estHeur(i.nome);(o[e]=o[e]||[]).push({r:'',nome:i.nome,q:num(i.q),de:''})}});return o}
+const nmX=x=>P(x.r)?.nome||x.nome||'?',unX=x=>P(x.r)?.un||'un';
 const stE=(p,e)=>p.prepE?.[e]||'novo';
 let kdsEst=localStorage.getItem('sj-estacao')||'';
-function pedCozinha(){const ont=addDias(hoje(),-2);return S.pedidos.filter(p=>p.status!=='cancelado'&&efeitoP(p)!=='devolucao'&&p.data>=ont&&p.data<=hoje())}
+function pedCozinha(){const ont=addDias(hoje(),-2);return S.pedidos.filter(p=>p.status!=='cancelado'&&!delCanc(p)&&efeitoP(p)!=='devolucao'&&p.data>=ont&&p.data<=hoje())}
 let kdsVistos=null,kdsVer=false;
 function avisaKds(){const ids=new Set(pedCozinha().filter(p=>prepDe(p)==='novo').map(p=>p.id));if(kdsVistos&&view==='cozinha'&&[...ids].some(x=>!kdsVistos.has(x))){try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=660;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.25,a.currentTime);o.start();o.stop(a.currentTime+.35)}catch(e){}}kdsVistos=ids}
 function vCozinha(){if(kdsEst&&!S.cad.estacoes?.[kdsEst])kdsEst='';const est=kdsEst?S.cad.estacoes[kdsEst]:null;if(est&&est.papel!=='final')return vEstacao(est);const ps=pedCozinha(),agora=Date.now();
   const parteTag=p=>{const pt=partes(p);return ESTS().filter(e=>e.papel!=='final'&&pt[e.id]).map(e=>{const v=stE(p,e.id);return `<span class="tag ${v==='pronto'?'okt':'warn'}">${esc(e.nome)}: ${v==='pronto'?'pronto ✓':v==='preparo'?'preparando':'aguardando'}</span>`}).join('')};
-  const itensTxt=p=>{const pt=partes(p),fe=estFinal();if(!ESTS().length)return (p.itens||[]).map(it=>`<li><b>${nf(it.q,0)}×</b> ${esc(P(it.r)?.nome||'?')}</li>`).join('');
-    return (p.itens||[]).map(it=>`<li><b>${nf(it.q,0)}×</b> ${esc(P(it.r)?.nome||'?')}</li>`).join('')+(fe&&pt[fe.id]?`<li class="kmeu">Montar aqui: ${pt[fe.id].map(x=>`${fmtQ(x.q,P(x.r).un)} ${esc(P(x.r).nome)}`).join(' · ')}</li>`:'')};
+  const itensTxt=p=>{const pt=partes(p),fe=estFinal();if(!ESTS().length)return (p.itens||[]).map(it=>`<li><b>${nf(it.q,0)}×</b> ${esc(P(it.r)?.nome||it.nome||'?')}${it.obs?`<small class="iobs">${esc(it.obs)}</small>`:''}</li>`).join('');
+    return (p.itens||[]).map(it=>`<li><b>${nf(it.q,0)}×</b> ${esc(P(it.r)?.nome||it.nome||'?')}${it.obs?`<small class="iobs">${esc(it.obs)}</small>`:''}</li>`).join('')+(fe&&pt[fe.id]?`<li class="kmeu">Montar aqui: ${pt[fe.id].map(x=>`${fmtQ(x.q,unX(x))} ${esc(nmX(x))}`).join(' · ')}</li>`:'')};
   const min=p=>Math.max(0,Math.round((agora-(p.t||agora))/6e4));
   const card=p=>{const st=prepDe(p),m=min(p),i=PREP.findIndex(x=>x[0]===st);const cls=st==='pronto'?'kok':m>=35?'kbad':m>=20?'kwarn':'';
     return `<div class="kc ${cls}"><div class="kh"><b>#${esc(p.num)}</b><span>${esc(p.hora||'')}${st!=='pronto'?` · <i>${m<60?m+' min':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}</i>`:''}</span></div>
-    <div class="kn">${esc(cadNome('clientes',p.cliente)||'Balcão')}${p.data!==hoje()?` <span class="tag">${brDia(p.data)}</span>`:''}${p.retirada?` <span class="tag warn">Retirar ${esc(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'às '+p.retirada)}</span>`:''}${efeitoP(p)==='brinde'?' <span class="tag">Brinde</span>':''}${p.tabela&&S.cad.tabelas?.[p.tabela]?` <span class="tag">${esc(S.cad.tabelas[p.tabela].nome)}</span>`:''}</div>
+    <div class="kn">${tagCanal(p)}${esc(cliP(p)||'Balcão')}${p.data!==hoje()?` <span class="tag">${brDia(p.data)}</span>`:''}${p.retirada?` <span class="tag warn">Retirar ${esc(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'às '+p.retirada)}</span>`:''}${efeitoP(p)==='brinde'?' <span class="tag">Brinde</span>':''}${p.tabela&&S.cad.tabelas?.[p.tabela]?` <span class="tag">${esc(S.cad.tabelas[p.tabela].nome)}</span>`:''}</div>
     ${parteTag(p)?`<div class="kn">${parteTag(p)}</div>`:''}<ul>${itensTxt(p)}</ul>${p.obs?`<p class="ko">${esc(p.obs)}</p>`:''}
     <div class="row"><button class="btn s" data-cmd="${esc(p.id)}" title="Imprimir comanda">Imprimir</button>${i>0?`<button class="btn s" data-prep="${esc(p.id)}" data-to="${PREP[i-1][0]}">Voltar</button>`:''}${st==='novo'?`<button class="btn p" data-prep="${esc(p.id)}" data-to="preparo">Começar preparo</button>`:st==='preparo'?`<button class="btn p" data-prep="${esc(p.id)}" data-to="pronto">Pronto</button>`:`<button class="btn ok" data-prep="${esc(p.id)}" data-to="entregue">Entregue</button>`}</div></div>`};
   const ent=ps.filter(p=>prepDe(p)==='entregue'&&p.data===hoje()).sort((a,b)=>(b.prepT||0)-(a.prepT||0));
   const espera=(S.enc||[]).filter(e=>e.status==='novo').length;
   return hero('Cozinha','Monitor de preparo: cada pedido salvo aparece aqui. Avance o pedido até "Entregue".',`<label class="chk" style="margin:0"><input type="checkbox" id="autoPr" ${autoPrint()?'checked':''}> Imprimir comanda ao salvar pedido (neste aparelho)</label><button class="btn" id="kdsFull">Tela cheia</button>`)+`<div class="wrap kds">
   ${espera?`<div class="note" style="margin-top:12px"><b>${espera} ${espera==1?'pedido online esperando':'pedidos online esperando'} aceite</b> em <a href="#vendas">Vendas</a>. Depois de aceito, ele aparece aqui.</div>`:''}
+  ${avisoCozDel()}
   ${chipsEst()}
   <div class="kcols">${PREP.map(([k,n])=>{const l=ps.filter(p=>prepDe(p)===k).sort((a,b)=>(a.t||0)-(b.t||0));return `<section><h2>${n} <span class="bdg ${l.length?'':'z'}">${l.length}</span></h2>${l.map(card).join('')||'<p class="muted">Nenhum pedido.</p>'}</section>`}).join('')}</div>
   <h2 style="margin-top:22px"><button class="btn s" id="kdsEnt">${kdsVer?'Esconder':'Ver'} entregues hoje (${ent.length})</button></h2>
-  ${kdsVer?`<div class="list">${ent.map(p=>`<div class="card"><div class="t"><span><b>#${esc(p.num)}</b> · ${esc(cadNome('clientes',p.cliente)||'Balcão')} · ${(p.itens||[]).map(it=>nf(it.q,0)+'× '+esc(P(it.r)?.nome||'?')).join(', ')}</span><button class="btn s" data-prep="${esc(p.id)}" data-to="pronto">Voltar para pronto</button></div></div>`).join('')||'<p class="muted">Nada entregue ainda hoje.</p>'}</div>`:''}</div>`}
+  ${kdsVer?`<div class="list">${ent.map(p=>`<div class="card"><div class="t"><span><b>#${esc(p.num)}</b> · ${esc(cliP(p)||'Balcão')} · ${(p.itens||[]).map(it=>nf(it.q,0)+'× '+esc(P(it.r)?.nome||it.nome||'?')).join(', ')}</span><button class="btn s" data-prep="${esc(p.id)}" data-to="pronto">Voltar para pronto</button></div></div>`).join('')||'<p class="muted">Nada entregue ainda hoje.</p>'}</div>`:''}</div>`}
 const chipsEst=()=>ESTS().length?`<div class="chips" style="margin-top:12px"><span class="muted" style="align-self:center">Esta tela é da:</span>${[...ESTS()].sort((a,b)=>(a.papel==='final')-(b.papel==='final')).map(e=>`<button class="chip ${(kdsEst||estFinal()?.id)===e.id?'on':''}" data-kest="${esc(e.id)}">${esc(e.nome)}${e.papel==='final'?' (finaliza)':''}</button>`).join('')}</div>`:'';
 function vEstacao(est){const agora=Date.now();const ps=pedCozinha().filter(p=>['novo','preparo'].includes(prepDe(p))&&partes(p)[est.id]);
   const card=p=>{const st=stE(p,est.id),m=Math.max(0,Math.round((agora-(p.t||agora))/6e4)),i=PREP.findIndex(x=>x[0]===st);const cls=st==='pronto'?'kok':m>=35?'kbad':m>=20?'kwarn':'';
-    const its=partes(p)[est.id];const g={};its.forEach(x=>{const k=x.r;g[k]=g[k]||{r:x.r,q:0,de:new Set};g[k].q+=x.q;if(x.de)g[k].de.add(x.de)});
+    const its=partes(p)[est.id];const g={};its.forEach(x=>{const k=x.r||x.nome;g[k]=g[k]||{r:x.r,nome:x.nome,q:0,de:new Set};g[k].q+=x.q;if(x.de)g[k].de.add(x.de)});
     return `<div class="kc ${cls}"><div class="kh"><b>#${esc(p.num)}</b><span>${esc(p.hora||'')}${st!=='pronto'?` · <i>${m<60?m+' min':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}</i>`:''}</span></div>
-    <div class="kn">${esc(cadNome('clientes',p.cliente)||'Balcão')}${p.retirada?` <span class="tag warn">Retirar ${esc(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'às '+p.retirada)}</span>`:''}</div>
-    <ul>${Object.values(g).map(x=>`<li><b>${fmtQ(x.q,P(x.r).un==='un'?'un':P(x.r).un).replace(' un','×')}</b> ${esc(P(x.r).nome)}${x.de.size?` <small class="muted">(${[...x.de].map(esc).join(', ')})</small>`:''}</li>`).join('')}</ul>${p.obs?`<p class="ko">${esc(p.obs)}</p>`:''}
+    <div class="kn">${tagCanal(p)}${esc(cliP(p)||'Balcão')}${p.retirada?` <span class="tag warn">Retirar ${esc(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'às '+p.retirada)}</span>`:''}</div>
+    <ul>${Object.values(g).map(x=>`<li><b>${fmtQ(x.q,unX(x)).replace(' un','×')}</b> ${esc(nmX(x))}${x.de.size?` <small class="muted">(${[...x.de].map(esc).join(', ')})</small>`:''}</li>`).join('')}</ul>${p.obs?`<p class="ko">${esc(p.obs)}</p>`:''}
     <div class="row">${i>0?`<button class="btn s" data-pe="${esc(p.id)}" data-est="${esc(est.id)}" data-to="${PREP[i-1][0]}">Voltar</button>`:''}${st==='novo'?`<button class="btn p" data-pe="${esc(p.id)}" data-est="${esc(est.id)}" data-to="preparo">Começar</button>`:st==='preparo'?`<button class="btn p" data-pe="${esc(p.id)}" data-est="${esc(est.id)}" data-to="pronto">Pronto: passar para ${esc(estFinal()?.nome||'a cozinha')}</button>`:`<span class="muted">Entregue para ${esc(estFinal()?.nome||'a cozinha')} montar</span>`}</div></div>`};
-  return hero(est.nome,`Só os itens da ${esc(est.nome)}. Quando terminar, toque em "Pronto": ${esc(estFinal()?.nome||'a cozinha')} monta e finaliza o pedido.`,`<button class="btn" id="kdsFull">Tela cheia</button>`)+`<div class="wrap kds">${chipsEst()}
+  return hero(est.nome,`Só os itens da ${esc(est.nome)}. Quando terminar, toque em "Pronto": ${esc(estFinal()?.nome||'a cozinha')} monta e finaliza o pedido.`,`<button class="btn" id="kdsFull">Tela cheia</button>`)+`<div class="wrap kds">${avisoCozDel()}${chipsEst()}
   <div class="kcols">${[['novo','A preparar'],['preparo','Preparando'],['pronto','Pronto, passado para '+(estFinal()?.nome||'a cozinha')]].map(([k,n])=>{const l=ps.filter(p=>stE(p,est.id)===k).sort((a,b)=>(a.t||0)-(b.t||0));return `<section><h2>${n} <span class="bdg ${l.length?'':'z'}">${l.length}</span></h2>${l.map(card).join('')||'<p class="muted">Nenhum pedido.</p>'}</section>`}).join('')}</div></div>`}
 setInterval(()=>{if(view==='cozinha'&&S.on&&!dlg.open)render()},30000);
 
@@ -320,7 +323,113 @@ function aceitaEnc(id){const e=(S.enc||[]).find(x=>x.id===id);if(!e)return;const
   if(cli||!e.nome){abre(cli?.id);return}
   const k=newId('clientes'),bt=batch();bSet(bt,'clientes/'+k,{id:k,nome:e.nome,tel:fmtTel(tel),obs:'Cadastrado por pedido online'});commit(bt,'Cliente cadastrado: '+e.nome);setTimeout(()=>abre(k),500)}
 let encVistos=null;function avisaEnc(){const ids=encNovos().map(e=>e.id);if(encVistos){const nv=ids.filter(x=>!encVistos.has(x));if(nv.length){toast(nv.length==1?'Chegou um pedido online!':`Chegaram ${nv.length} pedidos online!`);try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.2,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.6);o.start();o.stop(a.currentTime+.6)}catch(_){}}}encVistos=new Set(ids)}
-function badgeEnc(){const a=document.querySelector('#tabs a[href="#vendas"]');if(!a)return;let b=a.querySelector('.bdg');const n=encNovos().length;if(!n){b?.remove();return}if(!b){b=document.createElement('span');b.className='bdg';a.appendChild(b)}b.textContent=n}
+function badgeEnc(){const a=document.querySelector('#tabs a[href="#vendas"]');if(!a)return;let b=a.querySelector('.bdg');const n=encNovos().length+delNovos().length;if(!n){b?.remove();return}if(!b){b=document.createElement('span');b.className='bdg';a.appendChild(b)}b.textContent=n}
+
+/* ---- pedidos dos aplicativos (iFood e 99Food) ----
+   A ponte (ponte/worker.js) grava cada pedido em delivery/{canal_id}. Quando o pedido é aceito,
+   o primeiro aparelho que perceber transforma em venda, uma única vez (transação). */
+const CANAL={ifood:'iFood','99food':'99Food'},CANAL_RE={ifood:/i\s*food/i,'99food':/99/};
+const delDe=p=>p?.canal?(S.del||[]).find(d=>d.pedido===p.id||'del_'+d.id===p.id):null;
+const delCanc=p=>delDe(p)?.status==='cancelado';
+const delNovos=()=>(S.del||[]).filter(d=>d.status==='novo');
+const tagCanal=p=>p.canal?`<span class="tag canal ${p.canal==='99food'?'c99':''}">${esc(CANAL[p.canal]||p.canal)} ${esc(p.canalNum||'')}</span>${p.teste?' <span class="tag warn">TESTE</span>':''} `:'';
+const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const chaveItem=t=>slug(String(t||'')).replace(/-/g,'_')||'x';
+function prodDel(i){if(i.cod&&P(i.cod))return i.cod;const k=chaveItem(i.nome),m=S.cfg.delMapa?.[k];if(m&&P(m))return m;return lista(S.prod).find(p=>p.tipo!=='insumo'&&chaveItem(p.nome)===k)?.id||''}
+const semProd=d=>{const ped=S.pedidos.find(p=>p.id===d.pedido);return [...new Set((ped?ped.itens:d.itens||[]).filter(i=>!(ped?P(i.r):prodDel(i))).map(i=>i.nome).filter(Boolean))]};
+const obsItem=i=>[(i.ops||[]).map(o=>(o.q>1?nf(o.q,0)+'× ':'+ ')+o.nome).join(', '),i.obs].filter(Boolean).join(' · ');
+const pagTxt=d=>(d.pags||[]).map(p=>[p.metodo,p.band,p.online?'(pago no app)':'(cobrar '+brl(p.valor)+')',p.troco?'troco para '+brl(p.troco)+(p.troco>p.valor?' = '+brl(p.troco-p.valor):''):''].filter(Boolean).join(' ')).join(' + ');
+const entTxt=d=>d.tipo==='TAKEOUT'?'Cliente retira':d.tipo==='DINE_IN'?'Consumo no local':d.entregaPor==='MERCHANT'?'Entrega por vocês':'Entregador do '+(CANAL[d.canal]||'app');
+async function ponte(acao,d,extra={}){const url=S.cfg.ponte?.url;if(!url)throw new Error('A ligação com o iFood ainda não foi configurada.');
+  const r=await fetch(url+'/app',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await auth.currentUser.getIdToken()},body:JSON.stringify({acao,canal:d?.canal,id:d?.orderId,...extra})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erro||'A ligação com o iFood não respondeu.');return j}
+
+/* transforma em venda */
+function pedidoDel(d){
+  const itens=(d.itens||[]).map(i=>{const r=prodDel(i),o={r,nome:i.nome,q:num(i.q)||1,p:d.teste?0:num(i.p)},ob=obsItem(i);if(ob)o.obs=ob;return o});
+  const re=CANAL_RE[d.canal]||/$^/,acha=(c,f)=>lista(S.cad[c]).find(f);
+  const tab=acha('tabelas',x=>re.test(x.nome)),tv=acha('tiposvenda',x=>(tab&&x.tabela===tab.id)||re.test(x.nome));
+  const ent=d.tipo==='TAKEOUT'?acha('entregas',x=>/retir|balc|busca/i.test(x.nome)):acha('entregas',x=>re.test(x.nome))||acha('entregas',x=>/entrega|delivery|motoboy/i.test(x.nome));
+  // Pago no aplicativo: o dinheiro vem no repasse. Pago na entrega, em uma forma só: cai na forma cadastrada.
+  const off=(d.pags||[]).filter(p=>!p.online),so=num(d.pago)<=0&&off.length===1?off[0].metodo:'';
+  const pg=so?acha('pagamentos',x=>chaveItem(x.nome).startsWith(chaveItem(so))):acha('pagamentos',x=>re.test(x.nome))||acha('pagamentos',x=>/app de entrega/i.test(x.nome));
+  const real=!d.teste,total=real?num(d.total):0,perc=so?num(pg?.taxa):num(pg?.taxa)||num(tab?.taxa),taxaPg=r2(total*perc/100),dias=pg?Math.round(num(pg.dias)):30;
+  const ch={};if(real)itens.forEach(i=>i.r&&baixaVenda(i.r,i.q,ch));
+  const data=isoDia(new Date(d.agendado||d.t)),pid='del_'+d.id,nome=CANAL[d.canal]||d.canal;
+  const n=S.pedidos.filter(p=>p.data===data).length+1,obs=[d.agendado?'AGENDADO para '+new Date(d.agendado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'',d.obs,num(d.cobrar)>0?'Cobrar '+brl(d.cobrar)+': '+pagTxt(d):''].filter(Boolean).join(' · ');
+  const kr=total>0?'rec_'+pid:'',mid=real?'mov_'+pid:'';
+  return {pid,ch,mid,kr,
+    ped:{id:pid,num:n,t:num(d.t),data,hora:hm(d.agendado||d.t),cliente:'',cliNome:d.cliente?.nome||'',itens,subtotal:real?num(d.sub):0,descTipo:'R$',descValor:real?num(d.descLoja):0,desconto:real?num(d.descLoja):0,taxaEntrega:real?num(d.taxa):0,total,taxaPagamento:taxaPg,custo:real?r2(itens.reduce((a,i)=>a+i.q*custo(P(i.r)),0)):0,efeito:'normal',voltaEstoque:false,entrega:ent?.id||'',pagamento:pg?.id||'',tipoVenda:tv?.id||'',tabela:tab?.id||'',obs,status:'ok',prep:'novo',prepT:num(d.t),retirada:d.tipo==='TAKEOUT'&&d.agendado?hm(d.agendado):'',mov:mid,conta:kr,por:S.email,porNome:nome,canal:d.canal,canalNum:d.num,codColeta:d.codColeta||'',teste:!!d.teste},
+    conta:kr&&{id:kr,tipo:'receber',desc:`${nome} ${d.num}${d.cliente?.nome?' · '+d.cliente.nome:''}`,cliente:'',valor:r2(total-taxaPg),bruto:total,taxa:taxaPg,pagamento:pg?.id||'',forma:pg?.nome||nome,caixa:dias<=0,venc:addDias(data,dias),pago:dias<=0,pagoEm:dias<=0?data:'',valorPago:dias<=0?r2(total-taxaPg):null,pedido:pid,criado:Date.now()},
+    mov:mid&&movDoc('venda',`${nome} ${d.num}: ${itens.map(i=>nf(i.q,2)+'× '+(P(i.r)?.nome||i.nome)).join(', ')}`,ch,{id:mid,pedido:pid})}}
+const delOcup=new Set();
+async function umaVez(k,fn){if(delOcup.has(k))return;delOcup.add(k);try{await fn()}catch(e){console.warn('delivery',k,e)}setTimeout(()=>delOcup.delete(k),8000)}
+const entraDel=d=>umaVez('e'+d.id,async()=>{const x=pedidoDel(d);
+  const ok=await runTransaction(fs,async tx=>{const s=await tx.get(ref('delivery/'+d.id));if(!s.exists()||s.data().pedido||s.data().status==='cancelado')return false;
+    tx.set(ref('pedidos/'+x.pid),clean(x.ped));if(x.conta)tx.set(ref('contas/'+x.kr),clean(x.conta));if(x.mov)tx.set(ref('movs/'+x.mid),clean(x.mov));bStock(tx,x.ch);tx.update(ref('delivery/'+d.id),{pedido:x.pid});return true});
+  if(ok){toast(`${CANAL[d.canal]} ${d.num} entrou na cozinha.`);if(autoPrint())imprimeComanda(x.ped)}});
+/* cancelado no aplicativo: devolve o estoque e tira do financeiro (só acesso Total pode) */
+const cancelaDel=(d,p)=>umaVez('c'+d.id,async()=>{await runTransaction(fs,async tx=>{const s=await tx.get(ref('pedidos/'+p.id));if(!s.exists()||s.data().status==='cancelado')return;const a=s.data();let ch={};
+    if(a.mov){const m=await tx.get(ref('movs/'+a.mov));ch=m.exists()?m.data().ch||{}:{};tx.delete(ref('movs/'+a.mov))}
+    bStock(tx,ch,-1);if(a.conta)tx.delete(ref('contas/'+a.conta));tx.update(ref('pedidos/'+p.id),{status:'cancelado',canceladoPor:CANAL[d.canal],canceladoEm:Date.now()})})});
+let delT=0;function agendaDel(){clearTimeout(delT);delT=setTimeout(syncDel,400)}
+function syncDel(){if(!S.on||!S.ready||!['produtos','receitas','pedidos','cfg','delivery','pagamentos','tabelas','tiposvenda','entregas'].every(k=>S.nuvem.has(k)))return;
+  for(const d of S.del){const p=S.pedidos.find(x=>x.id===(d.pedido||'del_'+d.id));
+    if(d.status==='cancelado'){if(p&&p.status!=='cancelado'&&adm())cancelaDel(d,p);continue}
+    if(d.status!=='novo'&&!d.pedido){entraDel(d);continue}
+    // andou no Gestor de Pedidos: a cozinha acompanha (sem desfazer o que foi marcado aqui depois)
+    if(!p||p.status==='cancelado'||(p.prepT||0)>=(d.statusT||0))continue;const st=prepDe(p),al=d.status==='pronto'&&['novo','preparo'].includes(st)?'pronto':['saiu','concluido'].includes(d.status)&&st!=='entregue'?'entregue':'';
+    if(al)umaVez('p'+d.id+al,async()=>{const bt=batch();bt.update(ref('pedidos/'+p.id),{prep:al,prepT:Date.now(),prepPor:CANAL[d.canal]});await bt.commit()})}}
+setInterval(()=>{if(S.on)agendaDel()},30000);
+/* busca o que possa ter se perdido no caminho */
+const buscaDel=()=>{if(S.on&&S.cfg.ponte?.url&&navigator.onLine)ponte('sincronizar').catch(e=>console.warn('ponte:',e.message))};
+setInterval(buscaDel,5*60000);setTimeout(buscaDel,15000);
+/* a cozinha andou: avisa o aplicativo */
+async function avisaCanal(pid,to){const p=S.pedidos.find(x=>x.id===pid),d=delDe(p);if(!d||!['confirmado','pronto'].includes(d.status))return;
+  const acao=to==='preparo'?'preparar':to==='pronto'&&d.status==='confirmado'?'pronto':to==='entregue'&&d.tipo==='DELIVERY'&&d.entregaPor==='MERCHANT'?'saiu':'';if(!acao)return;
+  try{if(acao==='saiu'&&d.status==='confirmado')await ponte('pronto',d);await ponte(acao,d)}catch(e){if(acao!=='preparar')toast(`Não avisei o ${CANAL[d.canal]}: ${e.message} Avise pelo Gestor de Pedidos.`)}}
+
+/* telas */
+const ST_DEL={novo:'Esperando aceite',confirmado:'Aceito',pronto:'Pronto',saiu:'Saiu para entrega',concluido:'Concluído',cancelado:'Cancelado'};
+const TIPO_DISP={AFTER_DELIVERY:'depois da entrega',AFTER_DELIVERY_PARTIALLY:'de parte do pedido, depois da entrega',PREPARATION_TIME:'durante o preparo',DELAY:'por atraso'};
+const RAZAO={HIGH_STORE_DEMAND:'Muito movimento',OPERATIONAL_ISSUES:'Problema na operação',LACK_OF_DRIVERS:'Falta de entregador',ORDER_OUT_FOR_DELIVERY:'Já saiu para entrega',DRIVER_IS_ALREADY_AT_THE_ADDRESS:'Entregador já está no endereço'};
+function cardDel(d){const id=esc(d.id),b=(a,t,c='')=>`<button class="btn s ${c}" data-del="${id}" data-a="${a}">${t}</button>`,min=Math.max(0,8-Math.floor((Date.now()-num(d.t))/6e4)),falta=adm()?semProd(d):[],dp=d.disputa&&d.disputa.ate>Date.now()?d.disputa:null,ds=(d.descontos||[]).filter(x=>num(x.valor)>0);
+  const tempo=dp?.alternativas?.find(x=>x.tipo==='ADDITIONAL_TIME');
+  return `<div class="card enc ${d.status==='novo'?'novo':''}"><div class="t"><strong>${tagCanal({canal:d.canal,canalNum:d.num,teste:d.teste})}${esc(d.cliente?.nome||'Sem nome')}</strong><b>${brl(d.totalCliente)}</b></div>
+  <small class="muted">${new Date(d.t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(entTxt(d))}${d.agendado?' · <b>agendado para '+new Date(d.agendado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</b>':''}${d.codColeta?' · código de coleta <b>'+esc(d.codColeta)+'</b>':''}${d.cliente?.localizador?' · localizador '+esc(d.cliente.localizador):''}</small>
+  <div style="margin:6px 0">${(d.itens||[]).map(i=>`<div class="l"><span>${nf(i.q,2)}× ${esc(i.nome)}${obsItem(i)?`<small class="iobs">${esc(obsItem(i))}</small>`:''}</span><span class="muted">${brl(num(i.q)*num(i.p))}</span></div>`).join('')}${num(d.taxa)?`<div class="l"><span>Taxa de entrega</span><span class="muted">${brl(d.taxa)}</span></div>`:''}${ds.map(x=>`<div class="l"><span>Cupom pago ${x.quem==='MERCHANT'?'pela loja':x.quem==='IFOOD'?'pelo iFood':'por parceiro'}</span><span class="muted">− ${brl(x.valor)}</span></div>`).join('')}</div>
+  <small>Pagamento: ${esc(pagTxt(d)||'—')}</small>${d.cliente?.doc?`<small>CPF/CNPJ na nota: ${esc(d.cliente.doc)}</small>`:''}${d.end&&d.entregaPor==='MERCHANT'?`<small>Endereço: ${esc(d.end)}</small>`:''}${d.obs?`<small>Obs.: ${esc(d.obs)}</small>`:''}
+  ${d.alterado?'<div class="note">O pedido foi alterado no aplicativo depois de aceito. Confira os itens acima.</div>':''}${d.motivo?`<small class="bad">Motivo do cancelamento: ${esc(d.motivo)}</small>`:''}${d.erroCancel?'<small class="bad">O aplicativo não aceitou o cancelamento.</small>':''}${d.cancelando?'<small class="warn">Cancelamento pedido, esperando resposta do aplicativo.</small>':''}
+  ${dp?`<div class="note del-c">O cliente pediu cancelamento ${esc(TIPO_DISP[dp.tipo]||'')}. Responda até ${hm(dp.ate)}.${dp.msg?' “'+esc(dp.msg)+'”':''}<div class="row" style="margin-top:8px">${b('daceita','Aceitar cancelamento','x')}${b('drecusa','Recusar')}${tempo?.min?.length?b('dtempo','Pedir mais tempo'):''}</div></div>`:''}
+  ${falta.length?`<div class="note"><b>Sem produto ligado</b> (não baixa o estoque):${falta.map(nm=>`<label style="margin-top:6px">${esc(nm)}<select data-delmapa="${esc(nm)}">${prodOpts(x=>x.tipo==='kit'||num(x.venda)>0,'')}</select></label>`).join('')}</div>`:''}
+  <div class="row" style="margin-top:8px">${d.status==='novo'?b('confirmar',`Aceitar (${min} min)`,'p')+b('cancelar','Recusar','x'):`<span class="tag ${d.status==='cancelado'?'':'okt'}">${ST_DEL[d.status]}</span>${d.status==='confirmado'?b('pronto','Avisar que está pronto'):''}${d.status==='pronto'&&d.tipo==='DELIVERY'&&d.entregaPor==='MERCHANT'?b('saiu','Saiu para entrega'):''}${['confirmado','pronto','saiu'].includes(d.status)&&!d.cancelando?b('cancelar','Cancelar','x'):''}`}</div></div>`}
+function secDel(){const ds=S.del||[];if(!ds.length)return '';const urg=d=>d.status==='novo'||(d.disputa&&d.disputa.ate>Date.now())||(d.status!=='cancelado'&&adm()&&semProd(d).length),a=ds.filter(urg),o=ds.filter(d=>!urg(d)&&num(d.t)>Date.now()-864e5);if(!a.length&&!o.length)return '';
+  return `<h2>iFood e 99Food ${delNovos().length?`<span class="bdg">${delNovos().length}</span>`:''}</h2><p class="muted" style="margin-top:-4px">Pedido aceito no Gestor de Pedidos entra sozinho na Cozinha e nas vendas.</p>
+  ${a.length?`<div class="list">${a.map(cardDel).join('')}</div>`:''}${o.length?`<details style="margin-top:10px" ${delAberto?'open':''} id="delDet"><summary class="muted">Pedidos das últimas 24 horas (${o.length})</summary><div class="list" style="margin-top:8px">${o.map(cardDel).join('')}</div></details>`:''}`}
+let delAberto=false;document.addEventListener('toggle',e=>{if(e.target.id==='delDet')delAberto=e.target.open},true);
+function avisoCozDel(){const c=(S.del||[]).filter(d=>d.status==='cancelado'&&d.pedido&&Date.now()-num(d.statusT)<30*6e4),nv=delNovos().length;
+  return c.map(d=>`<div class="note del-c" style="margin-top:12px">CANCELADO no ${esc(CANAL[d.canal])}: pedido ${esc(d.num)} (${esc((d.itens||[]).map(i=>nf(i.q,0)+'× '+i.nome).join(', '))}). Não preparar.</div>`).join('')+(nv?`<div class="note" style="margin-top:12px"><b>${nv} ${nv==1?'pedido de aplicativo esperando':'pedidos de aplicativo esperando'} aceite</b> no Gestor de Pedidos ou em <a href="#vendas">Vendas</a>.</div>`:'')}
+let delVistos=null;function avisaDel(){const m=new Map(S.del.map(d=>[d.id,d.status]));if(delVistos)for(const d of S.del){const a=delVistos.get(d.id);if(d.status==='novo'&&a==null)toast(`Pedido novo no ${CANAL[d.canal]}: ${d.num}`);if(d.status==='cancelado'&&a&&a!=='cancelado')toast(`${CANAL[d.canal]} ${d.num} foi CANCELADO`)}delVistos=m}
+async function cliqueDel(t,ds){const d=S.del.find(x=>x.id===ds.del);if(!d)return;const a=ds.a,vai=async(ac,ex,ok)=>{t.disabled=true;try{await ponte(ac,d,ex);toast(ok)}catch(e){toast(e.message)}t.disabled=false};
+  if(a==='confirmar')return vai('confirmar',{},'Aceite enviado.');if(a==='pronto')return vai('pronto',{},'Aplicativo avisado.');if(a==='saiu')return vai('saiu',{},'Aplicativo avisado.');
+  if(a==='daceita')return confirmBtn(t,()=>vai('disputa',{disputa:d.disputa.id,resposta:'aceitar',razao:d.disputa.razoes?.[0]},'Cancelamento aceito.'));
+  if(a==='drecusa')return confirmBtn(t,()=>vai('disputa',{disputa:d.disputa.id,resposta:'recusar'},'Resposta enviada.'));
+  if(a==='dtempo'){const x=d.disputa.alternativas.find(z=>z.tipo==='ADDITIONAL_TIME');return openDlg('Pedir mais tempo ao cliente',`<div class="f2"><label>Quantos minutos<select name="min">${x.min.map(m=>`<option>${m}</option>`).join('')}</select></label><label>Motivo<select name="rz">${x.razoes.map(r=>`<option value="${esc(r)}">${esc(RAZAO[r]||r)}</option>`).join('')}</select></label></div><div class="row"><button class="btn p" type="submit">Enviar</button></div>`,f=>f.addEventListener('submit',async e=>{e.preventDefault();const ex={disputa:d.disputa.id,resposta:'tempo',min:+f.min.value,razao:f.rz.value};dlg.close();await vai('disputa',ex,'Resposta enviada.')}))}
+  if(a==='cancelar'){t.disabled=true;let ms;try{ms=(await ponte('motivos',d)).motivos}catch(e){toast(e.message)}t.disabled=false;if(!ms)return;if(!ms.length){toast('O aplicativo não permite mais cancelar este pedido.');return}
+    openDlg(`Cancelar ${CANAL[d.canal]} ${d.num}`,`<p class="note">Muitos cancelamentos podem fechar a loja no aplicativo por um tempo.</p><label>Motivo<select name="mot" required><option value="">Escolha…</option>${ms.map(m=>`<option value="${esc(m.cod)}">${esc(m.txt)}</option>`).join('')}</select></label><div class="row"><button class="btn d" type="submit">Cancelar pedido</button></div>`,f=>f.addEventListener('submit',async e=>{e.preventDefault();if(!f.mot.value)return;const motivo=f.mot.value;dlg.close();await vai('cancelar',{motivo},'Cancelamento enviado.')}))}}
+/* liga o nome do aplicativo a um produto e acerta os pedidos que já entraram sem ele */
+document.addEventListener('change',e=>{const nm=e.target.dataset?.delmapa,r=e.target.value;if(!nm||!P(r))return;const bt=batch();bt.set(ref('cfg/geral'),{delMapa:{[chaveItem(nm)]:r}},{merge:true});
+  for(const p of S.pedidos.filter(p=>p.canal&&p.status!=='cancelado'&&(p.itens||[]).some(i=>!i.r&&i.nome===nm))){let cst=0;const ch={},its=p.itens.map(i=>{if(i.r||i.nome!==nm)return i;if(!p.teste){baixaVenda(r,num(i.q),ch);cst+=num(i.q)*custo(P(r))}return {...i,r}});
+    bStock(bt,ch);bt.update(ref('pedidos/'+p.id),{itens:clean(its),custo:r2(num(p.custo)+cst)});if(p.mov&&Object.keys(ch).length)bt.set(ref('movs/'+p.mov),{ch:Object.fromEntries(Object.entries(ch).map(([k,c])=>[k,{d:increment(r6(c.d))}]))},{merge:true})}
+  commit(bt,`${nm} ligado a ${P(r).nome}.`)});
+function vApps(){const u=S.cfg.ponte?.url||'';return `<div class="panel"><h3>Ligação com o iFood</h3><p class="muted">Endereço do serviço que recebe os pedidos (criado na Cloudflare).</p><label>Endereço da ponte<input id="ponteUrl" type="url" value="${esc(u)}" placeholder="https://….workers.dev"></label>
+  <div class="row" style="margin-top:12px"><button class="btn p" id="ponteSalva">Salvar</button>${u?'<button class="btn" id="ponteTesta">Testar ligação</button>':''}</div><p class="help" id="ponteMsg">${ponteMsg}</p></div>
+  <div class="panel"><h3>99Food</h3><p class="muted" style="margin-bottom:0">Ainda não ligado: depende da liberação do acesso pela 99Food.</p></div>
+  <div class="panel"><h3>Para o financeiro sair certo</h3><ul style="margin:6px 0 0;padding-left:20px"><li>Em <a href="#cadastros">Cadastros</a> › Formas de pagamento, tenha "Pago no app de entrega (iFood etc.)" com a comissão e o prazo de repasse.</li><li>Em Tabelas de preço, tenha uma chamada "iFood", e em Tipos de venda um tipo que use essa tabela.</li></ul></div>`}
+function salvaPonte(){const v=$('#ponteUrl').value.trim().replace(/\/+$/,'');if(v&&!/^https:\/\/[a-z0-9.-]+\.workers\.dev$/i.test(v)&&!__EMU__){toast('O endereço precisa começar com https:// e terminar com .workers.dev');return}const bt=batch();bt.set(ref('cfg/geral'),{ponte:{url:v}},{merge:true});$('#ponteUrl').blur();commit(bt,'Endereço salvo.')}
+let ponteMsg='';
+async function testaPonte(b){b.disabled=true;ponteMsg='';try{await ponte('sincronizar');ponteMsg='<span class="ok">Tudo certo: o app, a ponte e o iFood estão conversando.</span>'}catch(e){ponteMsg=`<span class="bad">${esc(e.message)}</span>`}
+  b.disabled=false;const m=$('#ponteMsg');if(m)m.innerHTML=ponteMsg}
 
 /* ---- aba Caixa ---- */
 function vCaixa(){const dias=[...new Set([hoje(),...S.pedidos.filter(p=>p.status!=='cancelado').map(p=>p.data),...Object.keys(S.caixas)])].sort().reverse().slice(0,31);
@@ -396,13 +505,14 @@ function vVendas(){const d=filtro.dia;const ps=S.pedidos.filter(p=>p.data===d).s
   const por=(k,c)=>{const m={};ok.forEach(p=>{const n=cadNome(c,p[k])||'Não informado';m[n]=(m[n]||0)+num(p.total)});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
   const bars=arr=>arr.length?arr.map(([n,v])=>`<div class="hb"><span>${esc(n)}</span><div class="bar"><i style="width:${tot?v/tot*100:0}%"></i></div><b>${brl(v)}</b></div>`).join(''):'<p class="muted">Sem vendas.</p>';
   return hero('Vendas','Pedidos de venda com cliente, entrega, pagamento e desconto. Ao salvar, o estoque é atualizado.',`<button class="btn p" data-act="pedido">+ Novo pedido</button>`)+`<div class="wrap">
+  ${secDel()}
   ${secEnc()}
   <div class="row"><label style="flex:0 1 220px">Dia<input type="date" id="diaV" value="${esc(d)}"></label></div>
   <div class="figs"><div class="fig"><b>${brl(tot)}</b><span>faturamento</span></div>${(()=>{const R=resumoDia(d);return `<div class="fig"><b>${R.n}</b><span>${R.n==1?'pedido':'pedidos'} de venda</span></div><div class="fig"><b>${brl(R.ticket)}</b><span>ticket médio</span></div>`})()}<div class="fig"><b>${brl(desc)}</b><span>descontos dados</span></div>${adm()?(()=>{const R=resumoDia(d);return `<div class="fig"><b>${brl(R.tx)}</b><span>taxas da maquininha</span></div><div class="fig"><b>${brl(R.liq)}</b><span>líquido (sem as taxas)</span></div><div class="fig"><b class="${R.lucro<0?'bad':R.n?'ok':''}">${brl(R.lucro)}</b><span>lucro estimado (− custo dos produtos)</span></div>`})():''}</div>
   ${(()=>{const cx=cxF(d);return `<div class="cxst ${cx?'ok':''}"><span class="ti">${ic(cx?'<path d="M20 6L9 17l-5-5"/>':'<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/>',20)}</span><div><b>${cx?'Caixa fechado':'Caixa aberto'}</b><small>${cx?`Esperado ${brl(cx.esperado)} · conferido ${brl(cx.conferido)} · ${Math.abs(num(cx.dif))<.005?'bateu':num(cx.dif)>0?'sobrou '+brl(cx.dif):'faltou '+brl(-num(cx.dif))}`:'Confira o dinheiro, o Pix e o cartão com as vendas deste dia.'}</small></div><button class="btn ${cx?'':'p'} s" data-caixa="${esc(d)}">${cx?'Ver fechamento':'Fechar caixa'}</button></div>`})()}
   ${ok.length?`<div class="two"><div><h2>Por forma de pagamento</h2>${bars(por('pagamento','pagamentos'))}</div><div><h2>Por tipo de venda</h2>${bars(por('tipoVenda','tiposvenda'))}</div></div>`:''}
   <h2>Pedidos do dia</h2>
-  ${ps.length?`<div class="list">${ps.map(p=>`<button class="card" data-ped="${esc(p.id)}"><div class="t"><strong><span class="hr">${esc(p.hora||'--:--')}</span> Pedido ${esc(p.num)} · ${esc(cadNome('clientes',p.cliente)||'Sem cliente')}</strong><span class="${p.status==='cancelado'||num(p.total)<0?'bad':''}">${efeitoP(p)!=='normal'?`<span class="tag">${efeitoP(p)==='brinde'?'Brinde':'Devolução'}</span> `:''}${p.status==='cancelado'?'Cancelado':brl(p.total)}</span></div><small class="muted">${esc((p.itens||[]).map(i=>nf(i.q,2)+'× '+(P(i.r)?.nome||'?')).join(', '))}</small><small class="muted">${esc([cadNome('entregas',p.entrega),cadNome('pagamentos',p.pagamento),cadNome('tiposvenda',p.tipoVenda)].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`:'<div class="empty">Nenhum pedido neste dia.</div>'}
+  ${ps.length?`<div class="list">${ps.map(p=>`<button class="card" data-ped="${esc(p.id)}"><div class="t"><strong><span class="hr">${esc(p.hora||'--:--')}</span> Pedido ${esc(p.num)} · ${tagCanal(p)}${esc(cliP(p)||'Sem cliente')}</strong><span class="${p.status==='cancelado'||num(p.total)<0?'bad':''}">${efeitoP(p)!=='normal'?`<span class="tag">${efeitoP(p)==='brinde'?'Brinde':'Devolução'}</span> `:''}${p.status==='cancelado'?'Cancelado':brl(p.total)}</span></div><small class="muted">${esc((p.itens||[]).map(i=>nf(i.q,2)+'× '+(P(i.r)?.nome||i.nome||'?')).join(', '))}</small><small class="muted">${esc([cadNome('entregas',p.entrega),cadNome('pagamentos',p.pagamento),cadNome('tiposvenda',p.tipoVenda)].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`:'<div class="empty">Nenhum pedido neste dia.</div>'}
   </div>`}
 
 /* ---- estoque e produção ---- */
@@ -443,7 +553,7 @@ function vListaCompras(){const g=listaCompras(),ks=Object.keys(g).sort((a,b)=>!a
   ${ks.length?`<div class="list">${ks.map(f=>`<div class="card"><div class="t"><strong>${esc(cadNome('fornecedores',f)||'Sem fornecedor (ainda não comprado)')}</strong><span class="muted">${g[f].length} ${g[f].length==1?'item':'itens'}</span></div>${g[f].map(x=>`<div class="t"><span>${esc(x.p.nome)}</span><small class="muted">tem ${fmtQ(x.p.estoque,x.p.un)} · mínimo ${fmtQ(x.p.min,x.p.un)} · <b>comprar ~${fmtQ(x.q,x.p.un)}</b></small></div>`).join('')}<div class="row" style="margin-top:8px"><button class="btn s" data-lcp="${esc(f)}">Copiar para WhatsApp</button><button class="btn s p" data-lcc="${esc(f)}">Lançar compra</button></div></div>`).join('')}</div>`:'<div class="empty">Nada para comprar agora. Para o app montar a lista, informe o estoque mínimo de cada insumo em Produtos.</div>'}`}
 function vCompras(){return hero('Compras','Entrada de mercadoria com fornecedor. Gera as contas a pagar.',`<button class="btn p" data-act="compra">+ Nova compra</button>`)+`<div class="wrap">${vListaCompras()}
   <h2>Últimas compras</h2>
-  ${S.compras.length?`<div class="list">${S.compras.map(c=>`<button class="card" data-comp="${esc(c.id)}"><div class="t"><strong>${esc(cadNome('fornecedores',c.fornecedor)||'Sem fornecedor')}</strong><span>${brl(c.total)}</span></div><small class="muted">${brDia(c.data)}${c.nota?' · nota '+esc(c.nota):''} · ${esc((c.itens||[]).map(i=>P(i.r)?.nome||'?').join(', '))}</small><small class="muted">${c.pago?'Paga na hora':`${(c.contas||[]).length} ${(c.contas||[]).length==1?'parcela':'parcelas'}`}</small></button>`).join('')}</div>`:'<div class="empty">Nenhuma compra registrada.</div>'}
+  ${S.compras.length?`<div class="list">${S.compras.map(c=>`<button class="card" data-comp="${esc(c.id)}"><div class="t"><strong>${esc(cadNome('fornecedores',c.fornecedor)||'Sem fornecedor')}</strong><span>${brl(c.total)}</span></div><small class="muted">${brDia(c.data)}${c.nota?' · nota '+esc(c.nota):''} · ${esc((c.itens||[]).map(i=>P(i.r)?.nome||i.nome||'?').join(', '))}</small><small class="muted">${c.pago?'Paga na hora':`${(c.contas||[]).length} ${(c.contas||[]).length==1?'parcela':'parcelas'}`}</small></button>`).join('')}</div>`:'<div class="empty">Nenhuma compra registrada.</div>'}
   </div>`}
 
 /* ---- contas a pagar ---- */
@@ -511,8 +621,9 @@ const SUBS={atualizar:['Atualizar o app','Carregar a versão mais nova','<path d
   equipe:['Equipe','Quem pode usar o app','<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8"/>'],
   ideias:['Ideias de melhoria','Envie sugestões; a dona aprova','<path d="M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/>'],
   hist:['Histórico da equipe','Quem lançou, alterou ou apagou','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+  apps:['iFood e 99Food','Pedidos dos aplicativos entram sozinhos aqui','<path d="M5 17a2 2 0 104 0 2 2 0 00-4 0zM15 17a2 2 0 104 0 2 2 0 00-4 0z"/><path d="M9 17h6M3 6h9v8M15 8h3l3 5v4h-2"/>'],
   zerar:['Zerar lançamentos de teste','Começar do zero mantendo produtos e cadastros','<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>']};
-const ZERAR=[['pedidos','Vendas'],['encomendas','Pedidos online'],['movs','Produção, perdas, contagens e compras no estoque'],['compras','Compras'],['contas','Contas a pagar e a receber'],['caixas','Fechamentos de caixa'],['lotes','Lotes e validades']];
+const ZERAR=[['pedidos','Vendas'],['encomendas','Pedidos online'],['delivery','Pedidos do iFood e do 99Food'],['movs','Produção, perdas, contagens e compras no estoque'],['compras','Compras'],['contas','Contas a pagar e a receber'],['caixas','Fechamentos de caixa'],['lotes','Lotes e validades']];
 const ic=(d,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const DUV=[
  ['Primeiros passos',[
@@ -528,6 +639,11 @@ const DUV=[
   ['O que é o fator de correção?','É a perda na limpeza do alimento (casca, osso, gordura). Use 1 quando não há perda. Se de 1,1 kg de carne sobra 1 kg limpo, o fator é 1,1. O app usa isso para calcular o custo certo.'],
   ['Pesei várias unidades com pesos diferentes. Como faço?','Na linha do insumo da ficha técnica, abra "Pesei várias unidades" e digite os pesos separados por vírgula, por exemplo: 173, 158, 186. O app calcula o peso médio e usa esse valor no custo.'],
   ['O que significa "estimativa"?','É uma marca para valores que ainda não são os reais. Marque a caixa "Valores estimados" quando estiver chutando um preço ou quantidade, e desmarque quando tiver o valor certo.']]],
+ ['iFood e 99Food',[
+  ['Como o pedido do iFood entra no app?','Aceite o pedido no Gestor de Pedidos do iFood, como sempre. Assim que ele é aceito, entra sozinho na Cozinha e em Vendas e baixa o estoque. É preciso ter o app aberto em pelo menos um aparelho.'],
+  ['Marquei "Pronto" na cozinha. O iFood fica sabendo?','Sim. O app avisa o iFood quando a cozinha marca "Pronto". Se a entrega for feita por vocês, ele avisa também quando o pedido é marcado como "Entregue" (saiu da loja).'],
+  ['O pedido foi cancelado no iFood. E agora?','Ele some da fila da cozinha, com um aviso vermelho, e sai das vendas. O estoque volta quando alguém com acesso Total estiver com o app aberto.'],
+  ['Apareceu "sem produto ligado". O que é?','O nome do item no iFood é diferente do nome no app. Em Vendas, escolha qual produto é. O app guarda e, da próxima vez, reconhece sozinho.']]],
  ['Estoque e produção',[
   ['Como funciona a ordem de produção?','Em <a href="#producao">Estoque e produção</a>, toque em "Ordem de produção", escolha o produto e quanto vai produzir. O app tira os insumos do estoque, conforme a ficha técnica, e soma no estoque do produto acabado.'],
   ['O que aparece no Painel do dia?','Ao abrir o app, o Início mostra as vendas de hoje (total, ticket médio, líquido sem as taxas e lucro estimado), se o caixa já foi fechado, as contas que vencem hoje ou já venceram, o que está acabando e os lotes perto de vencer. Funcionário vê só vendas, caixa, estoque e validade.'],
@@ -595,7 +711,7 @@ async function geraRel(){const t=relSt.tipo;let cols=[],rows=[],tot=null;
     const grp=(kf,nome)=>{const m=somaPor(ps,kf,(o,p)=>{o.n=(o.n||0)+1;o.v=(o.v||0)+num(p.total);o.d=(o.d||0)+num(p.desconto);o.tx=(o.tx||0)+num(p.taxaPagamento)});cols=[nome,'Pedidos','Total bruto (R$)','Tarifas (R$)','Líquido (R$)','Descontos (R$)','Ticket médio (R$)'];rows=[...m].map(([k,o])=>[k||'Não informado',o.n,o.v,o.tx,o.v-o.tx,o.d,o.n?o.v/o.n:0]).sort((a,b)=>b[2]-a[2])};
     if(t==='vdia'){grp(p=>p.data,'Dia');rows.sort((a,b)=>a[0].localeCompare(b[0]));rows.forEach(r=>r[0]=brDia(r[0]))}
     if(t==='vhora'){grp(p=>p.hora?p.hora.slice(0,2)+'h às '+p.hora.slice(0,2)+'h59':'Sem hora','Horário');rows.sort((a,b)=>a[0].localeCompare(b[0]))}
-    if(t==='vcli')grp(p=>cadNome('clientes',p.cliente)||'Sem cliente','Cliente');
+    if(t==='vcli')grp(p=>cliP(p)||'Sem cliente','Cliente');
     if(t==='vbai')grp(p=>{const c=cli(p.cliente);return c.bairro||c.cidade?[c.bairro||'Sem bairro',[c.cidade,c.uf].filter(Boolean).join('/')].filter(Boolean).join(' · '):'Sem endereço'},'Bairro · cidade');
     if(t==='vpag')grp(p=>cadNome('pagamentos',p.pagamento),'Forma de pagamento');
     if(t==='vtab')grp(p=>S.cad.tabelas?.[p.tabela]?.nome||'Preço normal (balcão, WhatsApp, cardápio)','Canal / tabela de preço');
@@ -603,7 +719,7 @@ async function geraRel(){const t=relSt.tipo;let cols=[],rows=[],tot=null;
     if(t==='vprod'){const m=new Map;ps.forEach(p=>(p.itens||[]).forEach(i=>{const o=m.get(i.r)||{q:0,v:0};o.q+=num(i.q);o.v+=num(i.q)*num(i.p);m.set(i.r,o)}));
       cols=['Produto','Quantidade','Total bruto (R$)','Preço médio (R$)'];rows=[...m].map(([k,o])=>[nomeP(k),o.q,o.v,o.q?o.v/o.q:0]).sort((a,b)=>b[2]-a[2])}
     if(t==='vlista'){cols=['Data','Hora','Pedido','Cliente','Bairro','Itens','Subtotal (R$)','Desconto (R$)','Taxa entrega (R$)','Total bruto (R$)','Tarifa (R$)','Líquido (R$)','Pagamento','Entrega','Tipo de venda'];
-      rows=ps.sort((a,b)=>(a.t||0)-(b.t||0)).map(p=>[brDia(p.data),p.hora||'',p.num,cadNome('clientes',p.cliente)||'Sem cliente',cli(p.cliente).bairro||'',(p.itens||[]).map(i=>nf(i.q,2)+'× '+nomeP(i.r)).join(', '),num(p.subtotal),num(p.desconto),num(p.taxaEntrega),num(p.total),num(p.taxaPagamento),num(p.total)-num(p.taxaPagamento),cadNome('pagamentos',p.pagamento),cadNome('entregas',p.entrega),cadNome('tiposvenda',p.tipoVenda)])}}
+      rows=ps.sort((a,b)=>(a.t||0)-(b.t||0)).map(p=>[brDia(p.data),p.hora||'',p.num,cliP(p)||'Sem cliente',cli(p.cliente).bairro||'',(p.itens||[]).map(i=>nf(i.q,2)+'× '+nomeP(i.r)).join(', '),num(p.subtotal),num(p.desconto),num(p.taxaEntrega),num(p.total),num(p.taxaPagamento),num(p.total)-num(p.taxaPagamento),cadNome('pagamentos',p.pagamento),cadNome('entregas',p.entrega),cadNome('tiposvenda',p.tipoVenda)])}}
   if(t==='cforn'){const cs=await busca('compras','data');const m=somaPor(cs,c=>cadNome('fornecedores',c.fornecedor)||'Sem fornecedor',(o,c)=>{o.n=(o.n||0)+1;o.v=(o.v||0)+num(c.total)});
     cols=['Fornecedor','Compras','Total (R$)'];rows=[...m].map(([k,o])=>[k,o.n,o.v]).sort((a,b)=>b[2]-a[2])}
   if(t==='extrato'){const xs=await busca('extrato','data');cols=['Data','Conta','Descrição','Entrada (R$)','Saída (R$)'];rows=xs.sort((a,b)=>String(a.data).localeCompare(String(b.data))||(a.t||0)-(b.t||0)).map(x=>[brDia(x.data),S.cad.contasfin[x.conta]?.nome||'?',x.desc||'',x.tipo==='sai'?0:num(x.valor),x.tipo==='sai'?num(x.valor):0])}
@@ -708,9 +824,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   if(t.id==='relCsv')baixaCsv()});
 
 function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=aparencia(),ids=S.ideias||[];
-  if(!SUBS[sub])return hero('Configurações','Atualize o app, deixe com a sua cara e tire dúvidas.')+`<div class="wrap"><div class="tiles">${Object.entries(SUBS).filter(([k])=>(k!=='zerar'||adm())&&(adm()||!['relatorios','preco','equipe','cardapio','hist'].includes(k))).map(([k,[n,d,i]])=>`<a class="tile" href="#ajustes/${k}"><span class="ti">${ic(i,22)}</span><span><b>${n}${k==='atualizar'&&temNova?' <i class="pill">nova versão</i>':''}</b><small>${d}</small></span><span class="chev">${ic('<path d="M9 6l6 6-6 6"/>',18)}</span></a>`).join('')}</div>
+  if(!SUBS[sub])return hero('Configurações','Atualize o app, deixe com a sua cara e tire dúvidas.')+`<div class="wrap"><div class="tiles">${Object.entries(SUBS).filter(([k])=>(k!=='zerar'||adm())&&(adm()||!['relatorios','preco','equipe','cardapio','hist','apps'].includes(k))).map(([k,[n,d,i]])=>`<a class="tile" href="#ajustes/${k}"><span class="ti">${ic(i,22)}</span><span><b>${n}${k==='atualizar'&&temNova?' <i class="pill">nova versão</i>':''}</b><small>${d}</small></span><span class="chev">${ic('<path d="M9 6l6 6-6 6"/>',18)}</span></a>`).join('')}</div>
   <div class="conta"><span>Conectada como <b>${esc(S.email)}</b></span><button class="btn s" id="sair">Sair</button></div></div>`;
-  if((!adm()&&['relatorios','preco','equipe','cardapio','hist'].includes(sub))||(sub==='zerar'&&!adm())){location.hash='ajustes';return ''}
+  if((!adm()&&['relatorios','preco','equipe','cardapio','hist','apps'].includes(sub))||(sub==='zerar'&&!adm())){location.hash='ajustes';return ''}
   const [n,d]=SUBS[sub];
   const back=`<a class="voltar" href="#ajustes">${ic('<path d="M15 6l-6 6 6 6"/>',16)} Configurações</a>`;
   const corpo={
@@ -731,6 +847,7 @@ function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=
     <label style="margin-top:10px">Para confirmar, escreva ZERAR<input id="zConf" autocomplete="off" autocapitalize="characters" value="${esc(zConfV)}" placeholder="ZERAR"></label>
     <div class="row" style="margin-top:12px"><button class="btn d" id="btZerar">Baixar cópia e zerar</button></div><p class="help" id="zMsg">${zRes}</p></div>`,
    hist:vHist,
+   apps:vApps,
    duvidas:vDuvidas,
    cardapio:vCardCfg,
    relatorios:()=>{setTimeout(()=>{location.hash='relatorios'},0);return ''},
@@ -1095,9 +1212,9 @@ function openPedido(pre){const vend=x=>x.tipo==='kit'||num(x.venda)>0;let itens=
       commit(bt,`Pedido ${n} salvo · ${brl(c.tot)}`);dlg.close();if(autoPrint()&&c.ef!=='devolucao')imprimeComanda(pdoc)});
     if(pre?.auto)setTimeout(()=>f.requestSubmit(),50)})}
 function verPedido(id){const p=S.pedidos.find(x=>x.id===id);if(!p)return;
-  const txt=`*Pedido ${p.num} – Santa Jantinha*\n${brDia(p.data)} ${p.hora||''}\n${cadNome('clientes',p.cliente)?'Cliente: '+cadNome('clientes',p.cliente)+'\n':''}${(p.itens||[]).map(i=>`${nf(i.q,2)}× ${P(i.r)?.nome||'?'} – ${brl(i.q*i.p)}`).join('\n')}\n${p.desconto?'Desconto: −'+brl(p.desconto)+'\n':''}${p.taxaEntrega?'Entrega: '+brl(p.taxaEntrega)+'\n':''}*Total: ${brl(p.total)}*\n${cadNome('pagamentos',p.pagamento)?'Pagamento: '+cadNome('pagamentos',p.pagamento)+'\n':''}${cadNome('entregas',p.entrega)?'Entrega: '+cadNome('entregas',p.entrega):''}${p.obs?'\nObs.: '+p.obs:''}`;
-  openDlg(`Pedido ${esc(p.num)}${p.status==='cancelado'?' (cancelado)':''}`,`<div class="sum"><div class="l"><span>Cliente</span><b>${esc(cadNome('clientes',p.cliente)||'Sem cliente')}</b></div><div class="l"><span>Data</span><b>${brDia(p.data)} ${esc(p.hora||'')}</b></div>
-  ${(p.itens||[]).map(i=>`<div class="l"><span>${nf(i.q,2)}× ${esc(P(i.r)?.nome||'?')}</span><b>${brl(i.q*i.p)}</b></div>`).join('')}
+  const txt=`*Pedido ${p.num} – Santa Jantinha*\n${brDia(p.data)} ${p.hora||''}\n${cliP(p)?'Cliente: '+cliP(p)+'\n':''}${(p.itens||[]).map(i=>`${nf(i.q,2)}× ${P(i.r)?.nome||i.nome||'?'} – ${brl(i.q*i.p)}`).join('\n')}\n${p.desconto?'Desconto: −'+brl(p.desconto)+'\n':''}${p.taxaEntrega?'Entrega: '+brl(p.taxaEntrega)+'\n':''}*Total: ${brl(p.total)}*\n${cadNome('pagamentos',p.pagamento)?'Pagamento: '+cadNome('pagamentos',p.pagamento)+'\n':''}${cadNome('entregas',p.entrega)?'Entrega: '+cadNome('entregas',p.entrega):''}${p.obs?'\nObs.: '+p.obs:''}`;
+  openDlg(`Pedido ${esc(p.num)}${p.status==='cancelado'?' (cancelado)':''}`,`<div class="sum"><div class="l"><span>Cliente</span><b>${esc(cliP(p)||'Sem cliente')}</b></div><div class="l"><span>Data</span><b>${brDia(p.data)} ${esc(p.hora||'')}</b></div>
+  ${(p.itens||[]).map(i=>`<div class="l"><span>${nf(i.q,2)}× ${esc(P(i.r)?.nome||i.nome||'?')}</span><b>${brl(i.q*i.p)}</b></div>`).join('')}
   <div class="l"><span>Subtotal</span><b>${brl(p.subtotal)}</b></div>${p.desconto?`<div class="l"><span>Desconto${p.descTipo==='%'?` (${nf(p.descValor,2)}%)`:''}</span><b>− ${brl(p.desconto)}</b></div>`:''}${p.taxaEntrega?`<div class="l"><span>Taxa de entrega</span><b>${brl(p.taxaEntrega)}</b></div>`:''}<div class="l big"><span>Total</span><span>${brl(p.total)}</span></div>
   <div class="l"><span>Pagamento</span><b>${esc(cadNome('pagamentos',p.pagamento)||'—')}</b></div><div class="l"><span>Entrega</span><b>${esc(cadNome('entregas',p.entrega)||'—')}</b></div><div class="l"><span>Tipo de venda</span><b>${esc(cadNome('tiposvenda',p.tipoVenda)||'—')}</b></div>${p.obs?`<div class="l"><span>Observação</span><b>${esc(p.obs)}</b></div>`:''}<div class="l"><span>Registrado por</span><b>${esc(p.porNome||'')}</b></div></div>
   ${p.conta&&S.contas[p.conta]?`<div class="grp" style="margin:0">Conta a receber</div>${cardConta(S.contas[p.conta])}`:''}
@@ -1171,6 +1288,9 @@ document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;if(dlg.contains(t)){if(!(d.baixa||d.reabrir))return;dlg.close()}
   if(d.act){({pedido:openPedido,compra:()=>openCompra(d.id),op:()=>openOP(d.id),perda:()=>openAjuste('perda',d.id),contagem:()=>openAjuste('contagem'),conta:()=>editConta(),movfin:()=>openMovFin(),prodnovo:()=>editProd()})[d.act]()}
   else if(d.caixa)openCaixa(d.caixa);
+  else if(d.del)cliqueDel(t,d);
+  else if(t.id==='ponteSalva')salvaPonte();
+  else if(t.id==='ponteTesta')testaPonte(t);
   else if(d.encok)aceitaEnc(d.encok);
   else if(d.encno){confirmBtn(t,()=>{const bt=batch();bt.update(ref('encomendas/'+d.encno),{status:'recusado',recusadoPor:S.email,recusadoEm:Date.now()});commit(bt,'Pedido online recusado. Avise o cliente pelo WhatsApp.')})}
   else if(d.prod){if(adm())editProd(d.prod);else toast('Só quem tem acesso Total pode alterar produtos.')}
@@ -1209,7 +1329,7 @@ document.addEventListener('click',async e=>{
   else if(t.id==='histMais'){histSt.lim+=200;carregaHist()}
   else if(d.kest){kdsEst=d.kest===estFinal()?.id?'':d.kest;localStorage.setItem('sj-estacao',kdsEst);render()}
   else if(d.pe){const p=S.pedidos.find(x=>x.id===d.pe);if(!p)return;const bt=batch();const u={['prepE.'+d.est]:d.to,prepT:Date.now(),prepPor:S.email};if(d.to!=='novo'&&prepDe(p)==='novo'&&!p.prep)u.prep='novo';bt.update(ref('pedidos/'+d.pe),u);commit(bt,'')}
-  else if(d.prep){const bt=batch();bt.update(ref('pedidos/'+d.prep),{prep:d.to,prepT:Date.now(),prepPor:S.email});commit(bt,'')}
+  else if(d.prep){const bt=batch();bt.update(ref('pedidos/'+d.prep),{prep:d.to,prepT:Date.now(),prepPor:S.email});commit(bt,'');avisaCanal(d.prep,d.to)}
   else if(t.id==='kdsEnt'){kdsVer=!kdsVer;render()}
   else if(t.id==='kdsFull'){document.body.classList.toggle('kfull');if(document.body.classList.contains('kfull'))document.documentElement.requestFullscreen?.().catch(()=>{});else document.exitFullscreen?.().catch(()=>{})}
   else if(t.id==='lojaTg'){const ab=(S.cfg.card||{}).aberto!==false;const bt=batch();bt.set(ref('cfg/geral'),{card:{aberto:!ab}},{merge:true});commit(bt,ab?'Restaurante fechado: o cardápio não aceita pedidos.':'Restaurante aberto para pedidos.')}
@@ -1231,10 +1351,10 @@ function telaLogin(msg){S.on=false;$('#tabs').style.display='none';$('#atu').sty
   $('#login').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){if(e.code==='auth/popup-blocked')toast('O navegador bloqueou a janela de login. Permita janelas pop-up para este site e tente de novo.');else if(e.code==='auth/operation-not-supported-in-this-environment')signInWithRedirect(auth,new GoogleAuthProvider());else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('Não foi possível entrar. Tente de novo.')}};$('#sync').textContent='Desconectada'}
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let timer,rt=0;
-function rerender(){if(!S.on)return;cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{const a=document.activeElement;if(view==='cardapio'&&cardSujo)return;if(a&&(a.id==='novoEmail'||a.id==='novoNivel'||a.id==='ideiaTxt'||a.id==='dq'||a.id==='cfgCmv'||a.id==='cfgMk'||a.id==='zConf'))return;if(view==='produtos'&&a&&a.id==='q'){$('#lst').innerHTML=listaProd();return}render();badgeEnc()})}
+function rerender(){if(!S.on)return;cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{const a=document.activeElement;if(view==='cardapio'&&cardSujo)return;if(a&&(a.id==='novoEmail'||a.id==='novoNivel'||a.id==='ideiaTxt'||a.id==='dq'||a.id==='cfgCmv'||a.id==='cfgMk'||a.id==='ponteUrl'||a.dataset?.delmapa||a.id==='zConf'))return;if(view==='produtos'&&a&&a.id==='q'){$('#lst').innerHTML=listaProd();return}render();badgeEnc()})}
 renderTabs();
 onAuthStateChanged(auth,async u=>{
-  unsubs.forEach(x=>x());unsubs=[];S.ready=false;
+  unsubs.forEach(x=>x());unsubs=[];S.ready=false;S.nuvem.clear();
   if(!u){telaLogin();return}
   S.email=(u.email||'').toLowerCase();S.nome=u.displayName||'';S.dona=(await sha(S.email))===DONA_HASH;
   $('#tabs').style.display='';$('#atu').style.display='';$('#sync').textContent='Conectando…';S.on=true;route();
@@ -1242,8 +1362,8 @@ onAuthStateChanged(auth,async u=>{
   const negado=()=>{clearTimeout(timer);unsubs.forEach(x=>x());unsubs=[];telaLogin(`O e-mail ${esc(S.email)} ainda não tem acesso. Peça para a dona liberar em Configurações › Equipe e depois entre de novo.`)};
   const fail=e=>{if(e&&e.code==='permission-denied')negado();else $('#sync').textContent='Sem conexão'};
   let pend=new Set(['produtos','receitas']),iniciado=false;
-  const done=(k,s)=>{pend.delete(k);if(!pend.size&&!S.ready){S.ready=true}if(!s.metadata.fromCache){clearTimeout(timer);$('#sync').textContent=s.metadata.hasPendingWrites?'Salvando…':'Salvo na nuvem'}};
-  const sub=(q,fn,k)=>unsubs.push(onSnapshot(q,{includeMetadataChanges:true},s=>{fn(s);done(k,s);rerender();agendaCard()},e=>{if(k==='extrato'){S.ext=[];return}fail(e)}));
+  const done=(k,s)=>{pend.delete(k);if(!pend.size&&!S.ready){S.ready=true}if(!s.metadata.fromCache){S.nuvem.add(k);clearTimeout(timer);$('#sync').textContent=s.metadata.hasPendingWrites?'Salvando…':'Salvo na nuvem'}};
+  const sub=(q,fn,k)=>unsubs.push(onSnapshot(q,{includeMetadataChanges:true},s=>{fn(s);done(k,s);rerender();agendaCard();agendaDel()},e=>{if(k==='extrato'){S.ext=[];return}if(k==='delivery'){S.del=[];return}fail(e)}));
   const toMap=s=>{const o={};s.docs.forEach(d=>o[d.id]={...d.data(),id:d.id});return o};
   const inicia=()=>{iniciado=true;renderTabs();route();
     sub(collection(fs,'produtos'),s=>S.prod=toMap(s),'produtos');
@@ -1251,6 +1371,7 @@ onAuthStateChanged(auth,async u=>{
     sub(query(collection(fs,'movs'),orderBy('t','desc'),limit(80)),s=>S.movs=s.docs.map(d=>({...d.data(),id:d.id})),'movs');
     sub(collection(fs,'fotos'),s=>{S.fotos=toMap(s)},'fotos');
     sub(query(collection(fs,'encomendas'),orderBy('t','desc'),limit(60)),s=>{S.enc=s.docs.map(d=>({...d.data(),id:d.id}));avisaEnc()},'encomendas');
+    sub(query(collection(fs,'delivery'),orderBy('t','desc'),limit(80)),s=>{S.del=s.docs.map(d=>({...d.data(),id:d.id}));avisaDel()},'delivery');
     sub(query(collection(fs,'lotes'),orderBy('t','desc'),limit(400)),s=>S.lotes=s.docs.map(d=>({...d.data(),id:d.id})),'lotes');
     sub(query(collection(fs,'caixas'),orderBy('dia','desc'),limit(90)),s=>S.caixas=toMap(s),'caixas');
     sub(collection(fs,'cardapio'),s=>{S.card=toMap(s);if(!s.metadata.fromCache)S.cardOk=true},'cardapio');
