@@ -32,14 +32,18 @@ const CADS={
   pagamentos:{t:'Formas de pagamento',s:'forma de pagamento',f:[['nome','Forma de pagamento','sel','','FORMAS'],['band','Bandeira do cartão (opcional)','band'],['taxa','Taxa da maquininha (%)','n'],['dias','Prazo para receber (dias; 0 = recebe na hora)','n'],['conta','Onde o dinheiro cai','contafin']]},
   entregas:{t:'Formas de entrega',s:'forma de entrega',f:[['nome','Nome'],['taxa','Taxa cobrada do cliente (R$)','n']]},
   tiposvenda:{t:'Tipos de venda',s:'tipo de venda',f:[['nome','Nome'],['efeito','Como entra no financeiro','efeito'],['tabela','Tabela de preço usada','tabela']]},
-  tabelas:{t:'Tabelas de preço (canais de venda)',s:'tabela de preço',f:[['nome','Nome do canal (ex.: iFood)'],['taxa','Comissão do canal (%)','n']]},
+  tabelas:{t:'Tabelas de preço (canais de venda)',s:'tabela de preço',f:[['nome','Nome do canal (ex.: iFood)'],['acr','Acréscimo sobre o preço de retirada (%)','n'],['taxa','Comissão do canal (%)','n']]},
   categorias:{t:'Categorias de produto',s:'categoria',f:[['nome','Nome'],['tipo','Usada em','tipoprod'],['estacao','Estação da cozinha','estacao']]},
   estacoes:{t:'Estações da cozinha',s:'estação',f:[['nome','Nome (ex.: Churrasqueira)'],['papel','Papel','papel']]},
   tiposdespesa:{t:'Tipos de despesa',s:'tipo de despesa',f:[['nome','Nome'],['grupo','Grupo na DRE','dre']]},
   contasfin:{t:'Contas (caixa, tesouraria, banco e maquininhas)',s:'conta',f:[['nome','Nome'],['tipo','Tipo de conta','tipofin']]}
 };
 const precoT=(p,tab)=>tab&&num(p?.precos?.[tab])>0?num(p.precos[tab]):num(p?.venda);
-const sugCanal=(v,tab)=>{const tx=num(S.cad.tabelas?.[tab]?.taxa);return tx>0&&tx<90?Math.ceil(v/(1-tx/100)*2)/2:v};
+/* preço do canal: retirada + acréscimo, arredondado para cima e terminando em ,90 (mesma conta da planilha da Monique) */
+const comAcr=(v,a)=>v>0?r2(Math.ceil(r2(v*(1+a/100)))-.1):0;
+const sugCanal=(v,tab)=>{const a=num(S.cad.tabelas?.[tab]?.acr);if(a>0)return comAcr(v,a);const tx=num(S.cad.tabelas?.[tab]?.taxa);return tx>0&&tx<90?Math.ceil(v/(1-tx/100)*2)/2:v};
+/* tipo de venda que já vem marcado: o primeiro que usa o preço normal, para não vender no balcão com preço de aplicativo */
+const tvPadrao=()=>{const t=lista(S.cad.tiposvenda);return (t.find(x=>!S.cad.tabelas?.[x.tabela])||t[0])?.id||''};
 const TIPOFIN={caixa:'Caixa do dia (gaveta)',tesouraria:'Tesouraria / cofre',banco:'Banco',cartao:'Maquininha / instituição de cartão',outro:'Outra'};
 const BANDS=['Visa','Mastercard','Elo','Hipercard','American Express','Outra'];
 const contaTipo=t=>lista(S.cad.contasfin).find(x=>x.tipo===t);
@@ -161,7 +165,7 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
 const BAL={cart:{},pg:'',tv:'',cli:'',cat:'',q:'',obs:''};
 function vBalcao(){const vend=lista(S.prod).filter(p=>(p.tipo==='kit'||p.tipo==='acabado')&&num(p.venda)>0);
   const lim=addDias(hoje(),-30),cont={};S.pedidos.filter(p=>p.data>=lim&&p.status!=='cancelado').forEach(p=>(p.itens||[]).forEach(i=>cont[i.r]=(cont[i.r]||0)+num(i.q)));
-  const tvs=lista(S.cad.tiposvenda),pgs=lista(S.cad.pagamentos);if(!BAL.tv||!S.cad.tiposvenda[BAL.tv])BAL.tv=tvs[0]?.id||'';const tab=S.cad.tiposvenda[BAL.tv]?.tabela||'';
+  const tvs=lista(S.cad.tiposvenda),pgs=lista(S.cad.pagamentos);if(!BAL.tv||!S.cad.tiposvenda[BAL.tv])BAL.tv=tvPadrao();const tab=S.cad.tiposvenda[BAL.tv]?.tabela||'';
   const cats=[...new Set(vend.map(p=>p.cat||'Outros'))].sort();
   const lst=vend.filter(p=>(!BAL.cat||(p.cat||'Outros')===BAL.cat)&&(!BAL.q||p.nome.toLowerCase().includes(BAL.q.toLowerCase()))).sort((a,b)=>(cont[b.id]||0)-(cont[a.id]||0)||a.nome.localeCompare(b.nome));
   const its=Object.entries(BAL.cart).filter(([k,q])=>q>0&&P(k));const tot=its.reduce((a,[k,q])=>a+q*precoT(P(k),tab),0),nIt=its.reduce((a,[,q])=>a+q,0);
@@ -255,7 +259,7 @@ const HOW={
  vendas:['"+ Novo pedido" para lançar com cliente, entrega, desconto ou data diferente.','Pedidos online chegam no topo com bip: confira e toque em "Aceitar".','Toque num pedido para ver, imprimir a comanda, copiar para o WhatsApp ou cancelar.'],
  cozinha:['No topo, escolha de qual estação é esta tela (Churrasqueira ou Cozinha). O aparelho lembra.','Churrasqueira: "Começar" e, ao terminar, "Pronto: passar para Cozinha".','Cozinha: monta o pedido, marca "Pronto" e, quando o cliente levar, "Entregue".','"Tela cheia" para deixar num monitor ou tablet.'],
  caixa:['Ao abrir: informe o troco da gaveta e siga o passo a passo da abertura.','Ao fechar: entregue os pedidos, toque em "Fechar caixa" e confira cada forma de pagamento.','Se sobrar ou faltar dinheiro, escreva o motivo na observação.'],
- produtos:['Comece pelo quadro "Conferir cadastros": ele mostra o que falta em cada produto.','Insumo = o que você compra; Produto acabado = o que você produz; Kit = combinação (ex.: jantinha).','Na ficha técnica, coloque o rendimento e os ingredientes: o custo é calculado sozinho.'],
+ produtos:['Comece pelo quadro "Conferir cadastros": ele mostra o que falta em cada produto.','Insumo = o que você compra; Produto acabado = o que você produz; Kit = combinação (ex.: jantinha).','Na ficha técnica, coloque o rendimento e os ingredientes: o custo é calculado sozinho.','"Preços por canal" mostra todos os produtos com o preço de retirada, do iFood e do 99Food lado a lado.'],
  producao:['Veja a "Previsão de produção" para saber quanto preparar hoje.','"Nova ordem de produção": escolha o produto, a quantidade e confira o que foi usado de verdade.','Registre perdas (o que estragou) e faça a contagem do estoque de vez em quando.'],
  compras:['A "Lista de compras" mostra o que está acabando, por fornecedor: copie e mande no WhatsApp.','Quando a mercadoria chegar, toque em "Nova compra", escolha os itens (os que estão em falta ficam num botão, para adicionar só os que comprou), informe quantidades, valores e o nº da nota.','Toda compra vai para o Financeiro: a prazo entra em "A pagar"; paga na hora entra em "Pagas" e sai do saldo da conta que você escolher.'],
  financeiro:['"A pagar": despesas e compras; toque em "Pagar" para dar baixa (escolha de qual conta saiu).','"A receber": vendas a prazo e cartões, com valor bruto, tarifa e líquido.','"Contas e saldos": saldo do caixa, tesouraria, banco e maquininhas; "+ Movimentação" para transferir.'],
@@ -495,7 +499,7 @@ function vConferir(){if(!adm())return '';const ps=lista(S.prod);const cs=CHK.map
   return `<div class="panel" style="margin-top:12px"><h3 style="margin-top:0">Conferir cadastros <span class="bdg">${tot}</span></h3><p class="muted" style="margin-top:-4px">${tot} ${tot==1?'produto precisa':'produtos precisam'} de atenção. Toque num item para ver quais e completar um por um.</p>
   <div class="chips">${cs.map(([k,n,l])=>`<button class="chip ${chkSt===k?'on':''}" data-chk="${k}">${n} (${l.length})</button>`).join('')}</div>
   ${sel?`<div class="list" style="margin-top:10px">${sel[2].map(p=>`<button class="card" data-prod="${esc(p.id)}"><div class="t"><strong>${esc(p.nome)} <span class="tag">${TIPOP[p.tipo]}</span></strong><span class="muted">Completar →</span></div></button>`).join('')}</div>`:''}</div>`}
-function vProdutos(){return hero('Produtos','Insumos (o que você compra), produtos acabados (o que você produz) e kits (combinações, como a jantinha).',adm()?`<button class="btn p" data-act="prodnovo">+ Novo produto</button>`:'')+`<div class="wrap">
+function vProdutos(){return hero('Produtos','Insumos (o que você compra), produtos acabados (o que você produz) e kits (combinações, como a jantinha).',adm()?`<div class="row"><button class="btn" data-act="precos">Preços por canal</button><button class="btn p" data-act="prodnovo">+ Novo produto</button></div>`:'')+`<div class="wrap">
   ${vConferir()}<div class="seg sm4" style="margin-top:14px">${[['','Todos'],['insumo','Insumos'],['acabado','Acabados'],['kit','Kits']].map(([k,n])=>`<button data-ftipo="${k}" class="${filtro.tipo===k?'on':''}">${n}</button>`).join('')}</div>
   <input id="q" class="search" type="search" placeholder="Buscar produto" aria-label="Buscar produto" value="${esc(filtro.q)}"><div id="lst">${listaProd()}</div></div>`}
 
@@ -666,7 +670,7 @@ const DUV=[
   ['Como faço a abertura e o fechamento do dia?','Na aba <a href="#caixa">Caixa</a> tem o passo a passo. Abertura: informar o troco da gaveta, conferir o estoque, produzir o previsto e abrir o cardápio para pedidos. Fechamento: entregar os pedidos da cozinha, fechar o caixa, registrar as perdas e fechar o cardápio. Cada passo feito ganha um ✓.'],
   ['Como separo a churrasqueira da cozinha?','Em <a href="#cadastros">Cadastros</a> › Estações da cozinha já vêm a Churrasqueira (prepara uma parte) e a Cozinha (monta e finaliza). Em Cadastros › Categorias de produto, escolha a estação de cada categoria (ex.: Espetos → Churrasqueira; Acompanhamentos → Cozinha; Bebidas → nenhuma). Na aba Cozinha, cada tela escolhe a sua estação no topo: a Churrasqueira vê só os espetos (inclusive os que vêm dentro da jantinha) e toca em "Pronto: passar para Cozinha"; a Cozinha vê o pedido inteiro, sabe quando os espetos estão prontos, monta e finaliza.'],
   ['Como funciona o monitor de cozinha?','A aba <a href="#cozinha">Cozinha</a> mostra os pedidos do dia em três colunas: A preparar, Preparando e Pronto para retirar. Toque em "Começar preparo", depois em "Pronto" e, quando o cliente levar, em "Entregue". Os pedidos ficam vermelhos depois de 35 minutos esperando. Use "Tela cheia" num monitor ou tablet na cozinha; um bip toca quando chega pedido novo.'],
-  ['Como uso preços diferentes no iFood?','Em <a href="#cadastros">Cadastros</a> › Tabelas de preço, crie o canal (ex.: iFood) com a comissão. Em cada produto aparece um campo para o preço nesse canal, com uma sugestão que cobre a comissão. No tipo de venda "iFood", escolha a tabela iFood: ao lançar o pedido com esse tipo, os preços já vêm certos. O cardápio digital usa sempre o preço normal.'],
+  ['Como uso preços diferentes no iFood e no 99Food?','Em <a href="#produtos">Produtos</a>, toque em "Preços por canal". Aparecem todos os produtos com o preço de retirada (balcão, WhatsApp e cardápio digital), o do iFood e o do 99Food. Informe o acréscimo de cada canal e toque em "Preencher os vazios": a conta é a retirada mais o acréscimo, arredondada para cima e terminando em ,90. Corrija o que quiser e salve. Ao lançar um pedido com o tipo de venda iFood ou 99Food, os preços já vêm certos. Atenção: mudar o preço aqui não muda no portal do iFood nem no do 99Food; altere lá também.'],
   ['Onde vejo o saldo do caixa, da tesouraria e do banco?','Em <a href="#financeiro">Financeiro</a> › "Contas e saldos". As vendas entram no Caixa diário; ao fechar o caixa, o dinheiro vai para a Tesouraria e o Pix para o Banco. Os cartões ficam a receber e entram na conta da maquininha quando você dá baixa. Para depositar o dinheiro da tesouraria no banco, use "+ Movimentação" › Transferência. As contas são cadastradas em Cadastros, e em cada forma de pagamento você escolhe "Onde o dinheiro cai".'],
   ['Como vejo o valor bruto e o líquido a receber?','Em <a href="#financeiro">Financeiro</a> › A receber, cada venda mostra o valor bruto, a tarifa da maquininha e o líquido. Os totais aparecem no topo. Os relatórios de vendas e de contas também trazem as três colunas. Se a taxa muda por bandeira, cadastre o cartão uma vez para cada bandeira em Cadastros › Formas de pagamento.'],
   ['Como fecho o restaurante para não receber pedidos?','Na aba <a href="#cardapio">Cardápio</a>, toque em "Fechar restaurante". Os clientes continuam vendo o cardápio, mas não conseguem pedir nem agendar. Para voltar, toque em "Abrir para pedidos". Fora do horário de funcionamento o cardápio já não aceita pedidos para agora: só agendamento, se estiver ligado.'],
@@ -886,7 +890,7 @@ function syncCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;const want={};
   if(n&&n<450)bt.commit().catch(e=>console.warn('cardápio',e))}
 function vCardapio(){const ps=lista(S.prod).filter(p=>p.tipo==='acabado'||p.tipo==='kit').sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.nome.localeCompare(b.nome));
   const st=p=>!num(p.venda)?['muted','Sem preço de venda: não aparece']:p.cardapio===false?['muted','Escondido por você']:!dispVenda(p)?['warn','Acabou no estoque: escondido']:['ok','Aparecendo'];
-  return hero('Cardápio digital','O que os clientes veem no link. Preços vêm dos produtos; o que acaba no estoque some sozinho.',`<a class="btn p" href="${esc(linkCard())}" target="_blank" rel="noopener">Abrir cardápio</a>`)+`<div class="wrap sub">${vCardCfg()}
+  return hero('Cardápio digital','O que os clientes veem no link. Preços vêm dos produtos; o que acaba no estoque some sozinho.',`<div class="row"><button class="btn" data-act="precos">Preços por canal</button><a class="btn p" href="${esc(linkCard())}" target="_blank" rel="noopener">Abrir cardápio</a></div>`)+`<div class="wrap sub">${vCardCfg()}
   <div class="panel"><h3>Produtos no cardápio</h3><p class="muted">Ligue ou desligue cada produto. "Sempre mostrar" serve para o que você não controla no estoque (ex.: espeto feito na hora).</p>
   <div class="list">${ps.map(p=>{const [c,t]=st(p);return `<div class="card"><div class="t"><strong>${esc(p.nome)} <span class="tag">${esc(p.cat||'Sem categoria')}</span></strong><span>${num(p.venda)?brl(p.venda):''}</span></div><div class="t"><small class="${c}">${t}</small><span class="row" style="flex:none">${adm()?`<label class="chk" style="margin:0"><input type="checkbox" data-cshow="${esc(p.id)}" ${p.cardapio!==false?'checked':''}> Mostrar</label><label class="chk" style="margin:0"><input type="checkbox" data-csempre="${esc(p.id)}" ${p.cardEsc===false?'checked':''}> Sempre mostrar</label>`:''}</span></div></div>`}).join('')||'<div class="empty">Nenhum produto acabado ou kit ainda.</div>'}</div></div></div>`}
 const DIAS=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'],DORD=[1,2,3,4,5,6,0];
@@ -1013,7 +1017,7 @@ function editProd(id,tipoNovo){
   ${t==='insumo'||(t==='acabado'&&!F.itens.some(i=>i.r))?`<div class="f2"><label>Paguei (R$)<input name="pago" ${t==='insumo'?'required':''} inputmode="decimal" value="${num(F.pago??F.custo)?nf(num(F.pago??F.custo)):''}"></label><label>Por quantos ${esc(F.un)}<input name="qtdc" required inputmode="decimal" value="${nf(num(F.qtdc)||1,3)}"></label></div>${t==='acabado'?'<p class="help">Use isto só se você compra pronto. Se você produz, preencha a ficha técnica abaixo.</p>':''}`:''}
   ${t!=='kit'?`<div class="f2"><label>Estoque atual (${esc(F.un)})<input name="estoque" inputmode="decimal" value="${nf(F.estoque,3)}"></label><label>Estoque mínimo (${esc(F.un)})<input name="min" inputmode="decimal" value="${nf(F.min,3)}"><small>Abaixo disso, avisa no Início.</small></label></div>`:''}
   ${t!=='insumo'?`<label>Preço de venda (R$)<input name="venda" ${t==='kit'?'required':''} inputmode="decimal" value="${num(F.venda)?nf(F.venda):''}" placeholder="Vazio se não vende sozinho"><small>Preço normal: balcão, WhatsApp e cardápio digital.</small></label>`:''}
-  ${t!=='insumo'&&lista(S.cad.tabelas).length?`<div class="grp" style="margin:6px 0 -4px">Preço em outros canais</div><div class="f2">${lista(S.cad.tabelas).map(tb=>{const sg=num(F.venda)?sugCanal(num(F.venda),tb.id):0;return `<label>${esc(tb.nome)} (R$)<input name="pt_${esc(tb.id)}" inputmode="decimal" value="${num(F.precos?.[tb.id])?nf(F.precos[tb.id]):''}" placeholder="${sg?'Sugestão: '+nf(sg):'Vazio = preço normal'}"><small>${num(tb.taxa)?`Comissão ${nf(tb.taxa,1)}%. `:''}${sg&&num(tb.taxa)?`Para sobrar o mesmo que no balcão: ${brl(sg)}.`:'Vazio = usa o preço normal.'}</small></label>`}).join('')}</div>`:''}
+  ${t!=='insumo'&&lista(S.cad.tabelas).length?`<div class="grp" style="margin:6px 0 -4px">Preço em outros canais</div><div class="f2">${lista(S.cad.tabelas).map(tb=>{const sg=num(F.venda)?sugCanal(num(F.venda),tb.id):0;return `<label>${esc(tb.nome)} (R$)<input name="pt_${esc(tb.id)}" inputmode="decimal" value="${num(F.precos?.[tb.id])?nf(F.precos[tb.id]):''}" placeholder="${sg?'Sugestão: '+nf(sg):'Vazio = preço normal'}"><small>${num(tb.acr)?`Retirada + ${nf(tb.acr,1)}%${sg?': '+brl(sg):''}. Vazio = usa o preço normal.`:num(tb.taxa)?`Comissão ${nf(tb.taxa,1)}%. `:''}${num(tb.acr)?'':sg&&num(tb.taxa)?`Para sobrar o mesmo que no balcão: ${brl(sg)}.`:'Vazio = usa o preço normal.'}</small></label>`}).join('')}</div>`:''}
   ${t!=='insumo'?`<div class="fotoBox"><div class="fprev" id="fPrev">${F.foto?`<img src="${F.foto}" alt="">`:'<span>Sem foto</span>'}</div><div><b style="font-size:14px">Foto do produto</b><p class="help" style="margin:2px 0 8px">Aparece no cardápio digital. Tire do celular ou escolha um arquivo; o app diminui a foto sozinho.</p><div class="row"><label class="btn s" style="margin:0;cursor:pointer">${F.foto?'Trocar foto':'Escolher foto'}<input type="file" accept="image/*" id="fFoto" hidden></label>${F.foto?'<button type="button" class="btn s x" id="fTira">Tirar foto</button>':''}</div></div></div>`:''}
   ${t!=='insumo'?`<label class="chk"><input type="checkbox" name="card" ${F.cardapio!==false?'checked':''}> Mostrar no cardápio digital (quando tiver preço de venda)</label><label class="chk"><input type="checkbox" name="cardesc" ${F.cardEsc!==false?'checked':''}> Esconder do cardápio quando acabar no estoque</label><label>Descrição no cardápio (opcional)<input name="desc" value="${esc(F.desc||'')}" placeholder="Ex.: alcatra macia com farofa da casa"></label>`:''}
   ${t!=='kit'?`<label>Validade (dias depois de comprar ou produzir)<input name="vdias" inputmode="numeric" value="${num(F.vdias)||''}" placeholder="Deixe vazio se não vence"><small>Usado para sugerir a data de validade dos lotes.</small></label>`:''}
@@ -1050,6 +1054,43 @@ function editProd(id,tipoNovo){
   };
   openDlg(id?'Produto':'Novo produto',body(),mount);
 }
+
+/* ---- preços por canal (retirada, iFood, 99Food lado a lado) ---- */
+const ACR_PAD={ifood:23,'99food':9};
+function openPrecos(){if(!['produtos','tabelas','tiposvenda'].every(k=>S.nuvem.has(k))){toast('Ainda carregando os dados. Confira a internet e tente de novo.');return}
+  const tabs=lista(S.cad.tabelas),canalDe=t=>Object.keys(CANAL_RE).find(k=>CANAL_RE[k].test(t.nome));
+  const cols=tabs.map(t=>({id:t.id,nome:t.nome,canal:canalDe(t),acr:num(t.acr)||(num(t.taxa)?0:ACR_PAD[canalDe(t)]||0)}));
+  Object.keys(CANAL).filter(k=>!cols.some(c=>c.canal===k)).forEach(k=>cols.push({id:S.cad.tabelas[k]?newId('tabelas'):k,nome:CANAL[k],canal:k,acr:ACR_PAD[k],novo:true}));
+  const ps=lista(S.prod).filter(p=>p.tipo!=='insumo'),g={};ps.forEach(p=>(g[p.cat||'Outros']??=[]).push(p));
+  if(!ps.length){toast('Cadastre primeiro os produtos que você vende.');return}
+  const fx=v=>num(v)?num(v).toFixed(2).replace('.',','):'';
+  const cel=(p,k,nome,v)=>`<label><span>${esc(nome)}</span><input data-pc="${esc(k)}" inputmode="decimal" autocomplete="off" aria-label="${esc(nome+': '+p.nome)}" value="${fx(v)}"></label>`;
+  openDlg('Preços por canal',`<p class="help">Retirada é o preço normal: balcão, WhatsApp e cardápio digital. Em cinza aparece o preço sugerido; ele só vale depois de preenchido e salvo. Canal vazio usa o preço de retirada.</p>
+  <div class="f2">${cols.map(c=>`<label>${esc(c.nome)}: acréscimo sobre a retirada (%)<input data-acr="${esc(c.id)}" inputmode="decimal" value="${c.acr?nf(c.acr):''}" placeholder="0"></label>`).join('')}</div>
+  <div class="row"><button type="button" class="btn" id="pcVaz">Preencher os vazios</button><button type="button" class="btn" id="pcTudo">Recalcular todos</button></div>
+  <p class="help">Conta: retirada + acréscimo, arredondado para cima e terminando em ,90.</p>
+  <div class="pcs" style="--n:${cols.length+1}"><div class="pch" aria-hidden="true"><span>Produto</span><span>Retirada</span>${cols.map(c=>`<span>${esc(c.nome)}</span>`).join('')}</div>
+  ${Object.keys(g).sort((a,b)=>a.localeCompare(b,'pt-BR')).map(k=>`<div class="grp">${esc(k)}</div>${g[k].map(p=>`<div class="pcr" data-pp="${esc(p.id)}"><b>${esc(p.nome)}</b>${cel(p,'',"Retirada",p.venda)}${cols.map(c=>cel(p,c.id,c.nome,p.precos?.[c.id])).join('')}<small class="warn" hidden></small></div>`).join('')}`).join('')}</div>
+  <p class="note" style="margin:0">Mudar o preço aqui não muda no portal do iFood nem no do 99Food. Altere lá também.</p>
+  <div class="row pcf"><button class="btn p" type="submit">Salvar preços</button><small class="muted" id="pcN"></small></div>`,f=>{
+    const acr=id=>num([...f.querySelectorAll('[data-acr]')].find(e=>e.dataset.acr===id).value),linhas=[...f.querySelectorAll('.pcr')],inp=(l,k)=>[...l.querySelectorAll('[data-pc]')].find(e=>e.dataset.pc===k);
+    const sug=(l,c)=>acr(c.id)>0?comAcr(num(inp(l,'').value),acr(c.id)):0;
+    const pinta=()=>{let vz=0;linhas.forEach(l=>{const v=num(inp(l,'').value),ab=[];cols.forEach(c=>{const e=inp(l,c.id),s=sug(l,c);e.placeholder=s?fx(s):'';if(v&&!num(e.value))vz++;if(v&&num(e.value)&&num(e.value)<v)ab.push(c.nome)});
+      const w=l.querySelector('small.warn');w.hidden=!ab.length;w.textContent=ab.length?`Mais barato que a retirada: ${ab.join(', ')}.`:''});
+      $('#pcN').textContent=vz?`${vz} ${vz===1?'preço vazio usa':'preços vazios usam'} o valor de retirada.`:'Todos os canais com preço.'};
+    const enche=tudo=>{let n=0;linhas.forEach(l=>cols.forEach(c=>{const e=inp(l,c.id),s=sug(l,c);if(s&&(tudo||!num(e.value))&&num(e.value)!==s){e.value=fx(s);n++}}));pinta();toast(n?`${n} ${n===1?'preço calculado':'preços calculados'}. Confira e toque em Salvar.`:'Nada para preencher.')};
+    pinta();f.addEventListener('input',pinta);
+    f.addEventListener('click',e=>{const b=e.target.closest('button');if(b?.id==='pcVaz')enche(false);else if(b?.id==='pcTudo')enche(true)});
+    /* Enter passa para o próximo campo, para não salvar sem querer */
+    f.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;e.preventDefault();const a=[...f.querySelectorAll('input')];a[a.indexOf(e.target)+1]?.focus()});
+    f.addEventListener('submit',e=>{e.preventDefault();const bt=batch();let n=0;
+      cols.forEach(c=>{const a=acr(c.id);if(c.novo)bSet(bt,'tabelas/'+c.id,{id:c.id,nome:c.nome,acr:a});else if(a!==num(S.cad.tabelas[c.id]?.acr))bt.update(ref('tabelas/'+c.id),{acr:a});
+        /* tipo de venda do canal: sem ele, o pedido lançado à mão não puxa a tabela */
+        if(c.canal&&!lista(S.cad.tiposvenda).some(t=>t.tabela===c.id)){const t=lista(S.cad.tiposvenda).find(t=>CANAL_RE[c.canal].test(t.nome));
+          if(!t){const k=S.cad.tiposvenda[c.canal]?newId('tiposvenda'):c.canal;bSet(bt,'tiposvenda/'+k,{id:k,nome:c.nome,efeito:'normal',tabela:c.id})}else if(!S.cad.tabelas[t.tabela])bt.update(ref('tiposvenda/'+t.id),{tabela:c.id})}});
+      linhas.forEach(l=>{const p=P(l.dataset.pp);if(!p)return;const v=num(inp(l,'').value),pr={...(p.precos||{})};cols.forEach(c=>{const x=num(inp(l,c.id).value);if(x>0)pr[c.id]=x;else delete pr[c.id]});
+        const u={};if(v!==num(p.venda))u.venda=v;if(cols.some(c=>num(pr[c.id])!==num(p.precos?.[c.id])))u.precos=pr;if(Object.keys(u).length){bt.update(ref('produtos/'+p.id),u);n++}});
+      commit(bt,n?`Preços salvos em ${n} ${n===1?'produto':'produtos'}.`:'Preços por canal salvos.');dlg.close()})})}
 
 /* ---- ordem de produção, perda, contagem ---- */
 const peq=u=>u==='kg'?['g',1000]:u==='L'?['ml',1000]:[u,1];
@@ -1242,7 +1283,7 @@ function openPedido(pre){const vend=x=>x.tipo==='kit'||num(x.venda)>0;let itens=
   const agoraHM=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   openDlg('Novo pedido de venda',`<div class="f2"><label>Cliente<select name="cli">${opts(cls,'','Sem cliente')}</select><small><a href="#cadastros" data-close>Cadastrar cliente</a></small></label><div class="f2"><label>Data<input type="date" name="dia" required value="${hoje()}"></label><label>Hora<input type="time" name="hora" required value="${agoraHM}"></label></div></div>
   <div class="grp" style="margin:0">Itens</div><div id="its" class="list">${itens.map(row).join('')}</div><div class="row"><button type="button" class="btn" id="addIt">+ Item</button></div>
-  <div class="f2"><label>Tipo de venda<select name="tv" required>${opts(tvs,tvs[0]?.id,'Escolha…')}</select></label><label>Tabela de preço<select name="tab"><option value="">Preço normal</option>${lista(S.cad.tabelas).map(o=>`<option value="${esc(o.id)}">${esc(o.nome)}</option>`).join('')}</select></label></div>
+  <div class="f2"><label>Tipo de venda<select name="tv" required>${opts(tvs,tvPadrao(),'Escolha…')}</select></label><label>Tabela de preço<select name="tab"><option value="">Preço normal</option>${lista(S.cad.tabelas).map(o=>`<option value="${esc(o.id)}">${esc(o.nome)}</option>`).join('')}</select></label></div>
   <div class="f2"><label>Forma de entrega<select name="ent" required>${opts(ens,ens[0]?.id,'Escolha…')}</select></label></div>
   <div class="f2"><label>Taxa de entrega (R$)<input name="taxa" inputmode="decimal" value="${nf(num(ens[0]?.taxa))}"></label></div><div class="f2"><label>Forma de pagamento<select name="pg" required>${opts(pgs,pgs[0]?.id,'Escolha…')}</select></label></div>
   <div class="f2"><label>Desconto<input name="desc" inputmode="decimal" placeholder="0"></label><label>Desconto em<select name="dt"><option value="R$">R$</option><option value="%">%</option></select></label></div>
@@ -1348,7 +1389,7 @@ document.addEventListener('change',e=>{if(e.target.id==='diaV'){filtro.dia=e.tar
   const d=e.target.dataset||{};if((d.cshow||d.csempre)&&adm()){const id=d.cshow||d.csempre;const bt=batch();bt.update(ref('produtos/'+id),d.cshow?{cardapio:e.target.checked}:{cardEsc:!e.target.checked});commit(bt,'Cardápio atualizado.')}});
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;if(dlg.contains(t)){if(!(d.baixa||d.reabrir))return;dlg.close()}
-  if(d.act){({pedido:openPedido,compra:()=>openCompra(d.id),op:()=>openOP(d.id),perda:()=>openAjuste('perda',d.id),contagem:()=>openAjuste('contagem'),conta:()=>editConta(),movfin:()=>openMovFin(),prodnovo:()=>editProd()})[d.act]()}
+  if(d.act){({pedido:openPedido,compra:()=>openCompra(d.id),op:()=>openOP(d.id),perda:()=>openAjuste('perda',d.id),contagem:()=>openAjuste('contagem'),conta:()=>editConta(),movfin:()=>openMovFin(),prodnovo:()=>editProd(),precos:()=>openPrecos()})[d.act]()}
   else if(d.caixa)openCaixa(d.caixa);
   else if(d.del)cliqueDel(t,d);
   else if(t.id==='ponteSalva')salvaPonte();
