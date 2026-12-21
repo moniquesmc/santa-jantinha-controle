@@ -519,6 +519,7 @@ const DUV=[
   ['Por onde eu começo?','Siga esta ordem: <b>1.</b> Em <a href="#cadastros">Cadastros</a>, cadastre as formas de pagamento, as formas de entrega, os tipos de venda e os fornecedores. <b>2.</b> Em <a href="#produtos">Produtos</a>, cadastre primeiro os insumos, depois os produtos acabados (com a ficha técnica) e por último os kits. <b>3.</b> Lance as compras e as produções. <b>4.</b> Comece a registrar os pedidos de venda.'],
   ['O que aparece na tela Início?','Um resumo do dia: quanto foi vendido hoje, contas vencidas, contas a pagar nos próximos 7 dias, valores a receber, itens com estoque baixo e produtos com custo alto. Dali você também abre um pedido, uma compra ou uma produção.'],
   ['Os dados ficam salvos onde?','Na internet (nuvem), de graça. Tudo o que uma pessoa lança aparece para as outras da equipe em poucos segundos. Lá em cima aparece "Salvo na nuvem" quando está tudo gravado.'],
+  ['Cliquei fora da tela sem querer. Perdi o que preenchi?','Não. Depois que você preenche algo, clicar fora não fecha mais a tela. No botão Fechar, o app pergunta antes se você quer mesmo sair sem salvar.'],
   ['E se a internet cair?','Você pode continuar usando. O app guarda o que foi feito e envia sozinho quando a internet voltar. Enquanto isso aparece "Sem conexão" ou "Salvando…".']]],
  ['Produtos e ficha técnica',[
   ['Qual a diferença entre insumo, produto acabado e kit?','<b>Insumo</b> é o que você compra para usar na produção: carne, arroz, alho, embalagem. <b>Produto acabado</b> é o que sai da produção (espeto montado, arroz pronto) ou algo que você compra pronto para revender (refrigerante). <b>Kit</b> é uma combinação vendida junto, como a jantinha. O kit não tem estoque próprio: quando você vende, sai do estoque de cada item dele.'],
@@ -824,9 +825,26 @@ async function zerarTudo(est){const b=$('#btZerar'),m=$('#zMsg');b.disabled=true
 
 /* ================= diálogos ================= */
 const dlg=$('#dlg');
-function openDlg(title,body,onMount){dlg.innerHTML=`<div class="dh"><h3>${title}</h3><button type="button" data-close>Fechar</button></div><form class="db" novalidate>${body}</form>`;if(!dlg.open)dlg.showModal();onMount&&onMount(dlg.querySelector('form'));dlg.scrollTop=0}
-dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-close]'))dlg.close()});
-dlg.addEventListener('close',()=>{if(!dlg.open)dlg.innerHTML=''});
+function openDlg(title,body,onMount){dlg.innerHTML=`<div class="dh"><h3>${title}</h3><button type="button" data-close>Fechar</button></div><form class="db" novalidate>${body}</form>`;dlgSujo=false;if(dlgSair.open)dlgSair.close();if(!dlg.open)dlg.showModal();onMount&&onMount(dlg.querySelector('form'));dlg.scrollTop=0}
+/* não perder o que foi digitado: com algo preenchido, só fecha depois de salvar ou de confirmar a saída */
+let dlgSujo=false,sairPara='',toqueFora=false;
+const dlgSair=document.createElement('dialog');dlgSair.id='dlgSair';dlgSair.setAttribute('aria-labelledby','sairT');
+dlgSair.innerHTML='<div class="db"><h3 id="sairT" style="margin:0">Sair sem salvar?</h3><p style="margin:0">O que você preencheu ainda não foi salvo. Se sair agora, vai perder tudo desta tela.</p><div class="row"><button type="button" class="btn p" id="sairNao" autofocus>Continuar preenchendo</button><button type="button" class="btn x" id="sairSim">Sair sem salvar</button></div></div>';
+document.body.append(dlgSair);
+const fechaDlg=dlg.close.bind(dlg);dlg.close=()=>{dlgSujo=false;fechaDlg()};
+function pedeSair(href){if(!dlgSujo){dlg.close();if(href)location.hash=href;return}sairPara=href||'';if(!dlgSair.open)dlgSair.showModal()}
+const marcaSujo=e=>{if(e.target.type!=='search'&&dlg.querySelector('form [type=submit]'))dlgSujo=true};
+dlg.addEventListener('input',marcaSujo);dlg.addEventListener('change',marcaSujo);
+dlg.addEventListener('pointerdown',e=>{toqueFora=e.target===dlg});
+dlg.addEventListener('click',e=>{const c=e.target.closest('[data-close]');
+  if(c){if(dlgSujo){e.preventDefault();pedeSair(c.getAttribute('href'))}else dlg.close();return}
+  if(e.target===dlg){if(toqueFora&&!dlgSujo)dlg.close();return}
+  if(e.target.closest('form button[type=button]'))marcaSujo(e)});
+/* tecla Esc e botão voltar do celular */
+dlg.addEventListener('cancel',e=>{if(e.target===dlg&&dlgSujo){e.preventDefault();pedeSair()}});
+dlg.addEventListener('close',e=>{if(e.target!==dlg||dlg.open)return;if(dlgSujo){dlg.showModal();pedeSair();return}dlg.innerHTML=''});
+dlgSair.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;dlgSair.close();if(b.id==='sairSim'){dlg.close();if(sairPara)location.hash=sairPara}});
+addEventListener('beforeunload',e=>{if(dlg.open&&dlgSujo){e.preventDefault();e.returnValue=''}});
 /* campos obrigatórios: asterisco e bloqueio do salvar */
 const marcaObrig=()=>dlg.querySelectorAll('[required]').forEach(el=>{const lb=el.closest('label');if(lb&&!lb.querySelector('.ast')){const tn=[...lb.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());const w=document.createElement('span');w.textContent=tn?tn.textContent:'';const sp=document.createElement('span');sp.className='ast';sp.textContent=' *';sp.setAttribute('aria-hidden','true');w.append(sp);if(tn)tn.replaceWith(w);else lb.prepend(w)}});
 new MutationObserver(marcaObrig).observe(dlg,{childList:true,subtree:true});
@@ -902,7 +920,7 @@ function editProd(id,tipoNovo){
       else if(b.dataset.usepeso!=null){const el=b.closest('.ing'),p=pesosList(el.querySelector('[data-k=pesos]').value);if(!p.length){toast('Digite os pesos primeiro.');return}el.querySelector('[data-k=q]').value=nf(p.reduce((a,c)=>a+c,0)/p.length,1);refresh();toast('Média colocada na quantidade.')}
       else if(b.id==='fTira'){refresh();F.foto='';F.fotoMudou=true;f.innerHTML=body()}
       else if(b.id==='useSg'){refresh();f.venda.value=nf(sugerido(custoF()));refresh()}
-      else if(b.id==='dupP'){refresh();const c=clean(F);c.id='';c.nome=F.nome+' (cópia)';c.estoque=0;dlg.close();F=c;openDlg('Novo produto',body(),mount)}
+      else if(b.id==='dupP'){refresh();const c=clean(F);c.id='';c.nome=F.nome+' (cópia)';c.estoque=0;dlg.close();F=c;openDlg('Novo produto',body(),mount);dlgSujo=true}
       else if(b.id==='delP'){const usado=lista(S.prod).filter(x=>(S.rec[x.id]?.itens||[]).some(i=>i.r===id));if(usado.length){toast('Usado em: '+usado.map(x=>x.nome).join(', ')+'. Tire de lá antes.');return}confirmBtn(b,()=>{const bt=batch();bt.delete(ref('produtos/'+id));bt.delete(ref('receitas/'+id));commit(bt,'Produto excluído.');dlg.close()})}});
     f.addEventListener('submit',e=>{e.preventDefault();refresh();if(!F.nome.trim()){f.nome.focus();toast('Dê um nome ao produto.');return}
       const k=F.id||newId('produtos');const comRec=F.tipo!=='insumo'&&F.itens.some(i=>i.r);
