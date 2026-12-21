@@ -336,7 +336,7 @@ const tagCanal=p=>p.canal?`<span class="tag canal ${p.canal==='99food'?'c99':''}
 const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const chaveItem=t=>slug(String(t||'')).replace(/-/g,'_')||'x';
 function prodDel(i){if(i.cod&&P(i.cod))return i.cod;const k=chaveItem(i.nome),m=S.cfg.delMapa?.[k];if(m&&P(m))return m;return lista(S.prod).find(p=>p.tipo!=='insumo'&&chaveItem(p.nome)===k)?.id||''}
-const semProd=d=>{const ped=S.pedidos.find(p=>p.id===d.pedido);return [...new Set((ped?ped.itens:d.itens||[]).filter(i=>!(ped?P(i.r):prodDel(i))).map(i=>i.nome).filter(Boolean))]};
+const semProd=d=>{if(d.teste)return [];const ped=S.pedidos.find(p=>p.id===d.pedido);return [...new Set((ped?ped.itens:d.itens||[]).filter(i=>!(ped?P(i.r):prodDel(i))).map(i=>i.nome).filter(Boolean))]};
 const obsItem=i=>[(i.ops||[]).map(o=>(o.q>1?nf(o.q,0)+'× ':'+ ')+o.nome).join(', '),i.obs].filter(Boolean).join(' · ');
 const pagTxt=d=>(d.pags||[]).map(p=>[p.metodo,p.band,p.online?'(pago no app)':'(cobrar '+brl(p.valor)+')',p.troco?'troco para '+brl(p.troco)+(p.troco>p.valor?' = '+brl(p.troco-p.valor):''):''].filter(Boolean).join(' ')).join(' + ');
 const entTxt=d=>d.tipo==='TAKEOUT'?'Cliente retira':d.tipo==='DINE_IN'?'Consumo no local':d.entregaPor==='MERCHANT'?'Entrega por vocês':'Entregador do '+(CANAL[d.canal]||'app');
