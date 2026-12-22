@@ -2,13 +2,14 @@ import {initializeApp} from 'firebase/app';
 import {getFirestore,connectFirestoreEmulator,collection,getDocs,doc,setDoc} from 'firebase/firestore/lite';
 import {firebaseConfig} from './config.js';
 import {comLoja} from './loja.js';
+import {soTel} from './tel.js';
 const fs=getFirestore(initializeApp(firebaseConfig));
 if(__EMU__)connectFirestoreEmulator(fs,'127.0.0.1',8080);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const slug=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'outros';
-const fmtTel=d=>{d=String(d||'').replace(/\D/g,'');return d.length>=10?`(${d.slice(0,2)}) ${d.slice(2,d.length-4)}-${d.slice(-4)}`:d};
+const fmtTel=d=>{d=soTel(d);return d.length>=10?`(${d.slice(0,2)}) ${d.slice(2,d.length-4)}-${d.slice(-4)}`:d};
 let all={},info={},cart={};
 try{cart=JSON.parse(localStorage.getItem('sj-pedido')||'{}')||{}}catch(e){cart={}}
 const save=()=>{try{localStorage.setItem('sj-pedido',JSON.stringify(cart))}catch(e){}};
@@ -108,9 +109,9 @@ function passo2(){marca(2);$('#st').textContent='Seus dados';const ens=info.ens|
   c.addEventListener('change',e=>{if(e.target.name==='pgk')$('#bandBox').hidden=!/debito|credito/.test(e.target.value);if(e.target.id==='fAg')$('#horaBox').hidden=!e.target.checked});
   $('#p2back').onclick=passo1;
   $('#p2go').onclick=()=>{const g=id=>c.querySelector(id);c.querySelectorAll('.err').forEach(x=>x.classList.remove('err'));
-    cli.nome=g('#fNome').value.trim();cli.tel=g('#fTel').value.replace(/\D/g,'');cli.ent=entRet()?.id||'';cli.pgk=c.querySelector('[name=pgk]:checked')?.value||'';cli.band=/debito|credito/.test(cli.pgk)?(g('#fBand')?.value||''):'';cli.pg=pgId(cli.pgk);cli.ret=g('#fAg')?.checked||!estado().agora?'hora':'agora';cli.hora=cli.ret==='hora'?(g('#fHora')?.value||''):'';cli.end='';cli.loc='';cli.obs=g('#fObs').value.trim();salvaCli();
+    cli.nome=g('#fNome').value.trim();cli.tel=soTel(g('#fTel').value);cli.ent=entRet()?.id||'';cli.pgk=c.querySelector('[name=pgk]:checked')?.value||'';cli.band=/debito|credito/.test(cli.pgk)?(g('#fBand')?.value||''):'';cli.pg=pgId(cli.pgk);cli.ret=g('#fAg')?.checked||!estado().agora?'hora':'agora';cli.hora=cli.ret==='hora'?(g('#fHora')?.value||''):'';cli.end='';cli.loc='';cli.obs=g('#fObs').value.trim();salvaCli();
     if(estado().bloq){msg.style.color='#b3261e';msg.textContent='Estamos fechados agora e não dá para fazer pedidos. Tente no horário de funcionamento.';return}
-    const falta=[];if(!cli.nome)falta.push(['#fNome','seu nome']);if(cli.tel.length<10)falta.push(['#fTel','um WhatsApp válido com DDD']);if(!cli.pgk)falta.push([null,'a forma de pagamento']);if(/debito|credito/.test(cli.pgk)&&!cli.band)falta.push(['#fBand','a bandeira do cartão']);if(cli.ret==='hora'&&!cli.hora)falta.push([g('#fHora')?'#fHora':null,'o horário da retirada']);
+    const falta=[];if(!cli.nome)falta.push(['#fNome','seu nome']);if(![10,11].includes(cli.tel.length))falta.push(['#fTel','um WhatsApp válido com DDD']);if(!cli.pgk)falta.push([null,'a forma de pagamento']);if(/debito|credito/.test(cli.pgk)&&!cli.band)falta.push(['#fBand','a bandeira do cartão']);if(cli.ret==='hora'&&!cli.hora)falta.push([g('#fHora')?'#fHora':null,'o horário da retirada']);
     if(falta.length){falta.forEach(([s])=>s&&s!=='.opts'&&g(s)?.classList.add('err'));msg.style.color='#b3261e';msg.textContent='Falta preencher: '+falta.map(x=>x[1]).join(', ')+'.';const f=falta[0][0];if(f&&f!=='.opts')g(f)?.focus();return}
     msg.style.color='';passo3()}}
 function passo3(){marca(3);$('#st').textContent='Confirme seu pedido';const is=ids(),sb=subtotal(),tx=0,e=null,pg={nome:pgNome()};

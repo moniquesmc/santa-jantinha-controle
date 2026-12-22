@@ -6,6 +6,7 @@ import {temSerial,portaImp,escolheImp,imprimeSerial,escpos} from './impressora.j
 import {LOGO_PNG} from './logo-imp.js';
 import {preparaSom,somLiberado,somTocando,tocaBuzina,paraBuzina} from './buzina.js';
 import {comLoja} from './loja.js';
+import {soTel} from './tel.js';
 
 /* ================= utilidades ================= */
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -386,7 +387,7 @@ function vInicio(){
 
 /* ---- pedidos online (vindos do cardápio) ---- */
 const encNovos=()=>(S.enc||[]).filter(e=>e.status==='novo');
-function cardEnc(e){const ens=e.entregaNome||cadNome('entregas',e.entrega)||'',pgn=e.pagamentoNome||cadNome('pagamentos',e.pagamento)||'',tel=String(e.tel||'').replace(/\D/g,'');
+function cardEnc(e){const ens=e.entregaNome||cadNome('entregas',e.entrega)||'',pgn=e.pagamentoNome||cadNome('pagamentos',e.pagamento)||'',tel=soTel(e.tel);
   return `<div class="card enc ${e.status}"><div class="t"><strong><span class="hr">#${esc(e.cod||'')}</span>${esc(e.nome||'Sem nome')}</strong><b>${brl(e.total)}</b></div>
   <small class="muted">${new Date(e.t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(ens)} · ${esc(pgn)}${e.retirada?` · ${e.retirada==='agora'?'retirar agora':'retirar '+esc(e.retirada.includes(' ')?e.retirada.replace(' ',' às '):'hoje às '+e.retirada)}`:''}</small>
   <div style="margin:6px 0">${(e.itens||[]).map(i=>`<div class="l"><span>${nf(i.q,0)}× ${esc(i.nome||P(i.r)?.nome||'?')}</span><span class="muted">${brl(num(i.q)*num(i.p))}</span></div>`).join('')}${num(e.taxa)?`<div class="l"><span>Taxa de entrega</span><span class="muted">${brl(e.taxa)}</span></div>`:''}</div>
@@ -397,8 +398,8 @@ function secEnc(){const nv=encNovos(),ult=(S.enc||[]).filter(e=>e.status!=='novo
   return `<h2>Pedidos online ${nv.length?`<span class="bdg">${nv.length} ${nv.length==1?'novo':'novos'}</span>`:''}</h2><p class="muted" style="margin-top:-4px">Pedidos feitos pelo cardápio digital. Aceite para virar venda e baixar o estoque.</p>
   ${nv.length?`<div class="list">${nv.map(cardEnc).join('')}</div>`:'<div class="empty">Nenhum pedido online esperando.</div>'}
   ${ult.length?`<details style="margin-top:10px"><summary class="muted">Últimos pedidos online já tratados</summary><div class="list" style="margin-top:8px">${ult.map(cardEnc).join('')}</div></details>`:''}`}
-function aceitaEnc(id){const e=(S.enc||[]).find(x=>x.id===id);if(!e)return;bzTrat=id;buzina();setTimeout(()=>{if(!dlg.open){bzTrat='';buzina()}},1500);const tel=String(e.tel||'').replace(/\D/g,'');
-  let cli=tel?lista(S.cad.clientes).find(c=>String(c.tel||'').replace(/\D/g,'')===tel):null;
+function aceitaEnc(id){const e=(S.enc||[]).find(x=>x.id===id);if(!e)return;bzTrat=id;buzina();setTimeout(()=>{if(!dlg.open){bzTrat='';buzina()}},1500);const tel=soTel(e.tel);
+  let cli=tel?lista(S.cad.clientes).find(c=>soTel(c.tel)===tel):null;
   const abre=k=>openPedido({itens:e.itens,cli:k,ent:e.entrega,pg:e.pagamento,obs:[e.retirada&&e.retirada!=='agora'?'Retirada '+e.retirada:'',e.obs,e.end?'Endereço: '+e.end:'','Pedido online #'+(e.cod||'')].filter(Boolean).join(' · '),enc:e.id,ret:e.retirada&&e.retirada!=='agora'?e.retirada:''});
   if(cli||!e.nome){abre(cli?.id);return}
   const k=newId('clientes'),bt=batch();bSet(bt,'clientes/'+k,{id:k,nome:e.nome,tel:fmtTel(tel),obs:'Cadastrado por pedido online'});commit(bt,'Cliente cadastrado: '+e.nome);setTimeout(()=>abre(k),500)}
@@ -1519,7 +1520,7 @@ const optsF=(v,vazio='—')=>`<option value="">${vazio}</option>`+[...FORMAS,...
 const REQ={clientes:['nome','tel'],fornecedores:['nome'],pagamentos:['nome'],entregas:['nome'],tiposvenda:['nome'],categorias:['nome','tipo'],tiposdespesa:['nome'],tabelas:['nome'],contasfin:['nome','tipo'],estacoes:['nome','papel']};
 const UFS='AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const dig=v=>String(v||'').replace(/\D/g,'');
-const fmtTel=v=>{const d=dig(v).slice(0,11);if(d.length<3)return d.length?'('+d:'';const dd=d.slice(0,2),r=d.slice(2);if(d.length<=10)return `(${dd}) ${r.slice(0,4)}${r.length>4?'-'+r.slice(4):''}`;return `(${dd}) ${r.slice(0,5)}-${r.slice(5)}`};
+const fmtTel=v=>{const d=soTel(v).slice(0,11);if(d.length<3)return d.length?'('+d:'';const dd=d.slice(0,2),r=d.slice(2);if(d.length<=10)return `(${dd}) ${r.slice(0,4)}${r.length>4?'-'+r.slice(4):''}`;return `(${dd}) ${r.slice(0,5)}-${r.slice(5)}`};
 const fmtCep=v=>{const d=dig(v).slice(0,8);return d.length>5?d.slice(0,5)+'-'+d.slice(5):d};
 const fmtDoc=v=>{const d=dig(v).slice(0,14);if(d.length<=11)return d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/(\d{3})\.(\d{3})\.(\d{3})(\d)/,'$1.$2.$3-$4');return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})/,'$1.$2.$3/$4-$5')};
 const MASK={tel:fmtTel,cep:fmtCep,doc:fmtDoc};
@@ -1622,7 +1623,7 @@ document.addEventListener('click',async e=>{
   else if(t.id==='kdsEnt'){kdsVer=!kdsVer;render()}
   else if(t.id==='kdsFull'){document.body.classList.toggle('kfull');if(document.body.classList.contains('kfull'))document.documentElement.requestFullscreen?.().catch(()=>{});else document.exitFullscreen?.().catch(()=>{})}
   else if(t.id==='lojaTg'){const ab=(S.cfg.card||{}).aberto!==false;const bt=batch();bt.set(ref('cfg/geral'),{card:{aberto:!ab}},{merge:true});commit(bt,ab?'Restaurante fechado: o cardápio não aceita pedidos.':'Restaurante aberto para pedidos.')}
-  else if(t.id==='saveCard'){const g=k=>$('#cd_'+k).value.trim();const card={whats:g('whats').replace(/\D/g,''),end:g('end'),horas:lerHoras(),horario:'',maps:g('maps'),pix:g('pix'),aviso:g('aviso'),ag:{on:$('#ag_on').checked,int:+$('#ag_int').value,ant:+$('#ag_ant').value,fim:+$('#ag_fim').value,dias:+$('#ag_dias').value}};const bt=batch();bt.set(ref('cfg/geral'),{card},{merge:true});cardSujo=false;commit(bt,'Cardápio salvo. Em instantes aparece no site.')}
+  else if(t.id==='saveCard'){const g=k=>$('#cd_'+k).value.trim();const card={whats:soTel(g('whats')),end:g('end'),horas:lerHoras(),horario:'',maps:g('maps'),pix:g('pix'),aviso:g('aviso'),ag:{on:$('#ag_on').checked,int:+$('#ag_int').value,ant:+$('#ag_ant').value,fim:+$('#ag_fim').value,dias:+$('#ag_dias').value}};const bt=batch();bt.set(ref('cfg/geral'),{card},{merge:true});cardSujo=false;commit(bt,'Cardápio salvo. Em instantes aparece no site.')}
   else if(d.hadd!=null){const ht=t.closest('.ht');t.insertAdjacentHTML('beforebegin','<span class="tp" data-k="1"><input type="time" data-ab value="11:00" aria-label="Abre"><em>às</em><input type="time" data-fe value="14:00" aria-label="Fecha"><button type="button" class="btn s x" data-hrm>Tirar</button></span>');t.remove()}
   else if(d.hrm!=null){const ht=t.closest('.ht');t.closest('.tp').remove();ht.querySelector('.fech').insertAdjacentHTML('beforebegin','<button type="button" class="btn s" data-hadd>+ 2º horário</button>')}
   else if(t.id==='hCopia'){const h=lerHoras(),pd=DORD.find(x=>h[x].on&&h[x].t.length),seg=pd!=null?h[pd]:null;if(!seg){toast('Ligue e preencha um dia primeiro.');return}const els=[...document.querySelectorAll('.hd')];const n={};DORD.forEach(x=>n[x]={on:h[x].on,t:seg.t.map(p=>({...p}))});document.querySelector('.hrs').outerHTML=horasEditor(n).replace(/<div class="row"[\s\S]*$/,'');toast('Horário copiado. Toque em Salvar.')}
