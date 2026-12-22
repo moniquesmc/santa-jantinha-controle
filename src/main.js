@@ -73,6 +73,8 @@ let view='inicio',filtro={q:'',tipo:'',dia:hoje(),contas:'aberto',ctipo:'pagar'}
 const P=id=>S.prod[id];
 const lista=(o)=>Object.values(o).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
 const temRec=p=>p&&p.tipo!=='insumo'&&S.rec[p.id]&&(S.rec[p.id].itens||[]).length>0;
+/* parte de outro produto (ex.: arroz 135 g da jantinha): sem preço de venda e usada em alguma ficha. Fica no estoque e na ficha, mas não nas telas de preço e de cardápio */
+const ehParte=p=>p.tipo!=='insumo'&&!num(p.venda)&&Object.entries(S.rec).some(([k,x])=>k!==p.id&&S.prod[k]&&(x.itens||[]).some(i=>i.r===p.id));
 function custo(p,d=0){if(!p||d>6)return 0;if(temRec(p)){const r=S.rec[p.id];return (r.itens||[]).reduce((s,it)=>s+itemCusto(it,d),0)/(num(r.rend)||1)}return num(p.custo)}
 function itemCusto(it,d=0){const p=P(it.r);return p?num(it.q)*(num(it.fc)||1)*custo(p,d+1):0}
 function sugerido(c){const v=S.cfg.modo==='markup'?c*(num(S.cfg.markup)||3):c/((num(S.cfg.cmv)||40)/100);return Math.ceil(v*2)/2}
@@ -604,7 +606,7 @@ function listaProd(){const t=filtro.q.trim().toLowerCase();const ps=lista(S.prod
   const ord=k=>['Kit','Produto acabado','Insumo'].indexOf(k.split(' · ')[0]);
   return Object.keys(g).sort((a,b)=>ord(a)-ord(b)||a.localeCompare(b,'pt-BR')).map(k=>`<div class="grp">${esc(k)}</div><div class="list">${g[k].map(cardProd).join('')}</div>`).join('')}
 let chkSt='';
-const CHK=[['venda','Sem preço de venda',p=>p.tipo!=='insumo'&&!num(p.venda)&&p.cardapio!==false],['ficha','Sem ficha técnica',p=>p.tipo!=='insumo'&&!temRec(p)&&!num(p.custo)],['min','Sem estoque mínimo',p=>p.tipo!=='kit'&&!num(p.min)],['foto','Sem foto (cardápio)',p=>p.tipo!=='insumo'&&num(p.venda)>0&&p.cardapio!==false&&!S.fotos[p.id]],['cat','Sem categoria',p=>!p.cat],['est','Sem estação da cozinha',p=>p.tipo==='acabado'&&num(p.venda)>0&&ESTS().length&&!estDe(p)&&!/bebid|refri|cervej|suco|agua|água/i.test((p.cat||'')+' '+p.nome)],['estim','Custo marcado como estimativa',p=>!!p.est]];
+const CHK=[['venda','Sem preço de venda',p=>p.tipo!=='insumo'&&!num(p.venda)&&p.cardapio!==false&&!ehParte(p)],['ficha','Sem ficha técnica',p=>p.tipo!=='insumo'&&!temRec(p)&&!num(p.custo)],['min','Sem estoque mínimo',p=>p.tipo!=='kit'&&!num(p.min)],['foto','Sem foto (cardápio)',p=>p.tipo!=='insumo'&&num(p.venda)>0&&p.cardapio!==false&&!S.fotos[p.id]],['cat','Sem categoria',p=>!p.cat],['est','Sem estação da cozinha',p=>p.tipo==='acabado'&&num(p.venda)>0&&ESTS().length&&!estDe(p)&&!/bebid|refri|cervej|suco|agua|água/i.test((p.cat||'')+' '+p.nome)],['estim','Custo marcado como estimativa',p=>!!p.est]];
 function vConferir(){if(!adm())return '';const ps=lista(S.prod);const cs=CHK.map(([k,n,f])=>[k,n,ps.filter(f)]).filter(x=>x[2].length);const tot=new Set(cs.flatMap(x=>x[2].map(p=>p.id))).size;
   if(!cs.length)return `<div class="note okn" style="margin-top:12px">✓ Todos os produtos estão completos.</div>`;
   const sel=cs.find(x=>x[0]===chkSt);
@@ -1046,7 +1048,7 @@ function syncCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;const want={};
   for(const[k,v]of Object.entries(want)){if(!S.card[k]||strip(S.card[k])!==strip(v)){bt.set(ref('cardapio/'+k),v);n++}}
   for(const k of Object.keys(S.card))if(!want[k]){bt.delete(ref('cardapio/'+k));n++}
   if(n&&n<450)bt.commit().catch(e=>console.warn('cardápio',e))}
-function vCardapio(){const ps=lista(S.prod).filter(p=>p.tipo==='acabado'||p.tipo==='kit').sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.nome.localeCompare(b.nome));
+function vCardapio(){const ps=lista(S.prod).filter(p=>(p.tipo==='acabado'||p.tipo==='kit')&&!ehParte(p)).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.nome.localeCompare(b.nome));
   const st=p=>!num(p.venda)?['muted','Sem preço de venda: não aparece']:p.cardapio===false?['muted','Escondido por você']:!dispVenda(p)?['warn','Acabou no estoque: escondido']:['ok','Aparecendo'];
   return hero('Cardápio digital','O que os clientes veem no link. Preços vêm dos produtos; o que acaba no estoque some sozinho.',`<div class="row"><button class="btn" data-act="precos">Preços por canal</button><a class="btn p" href="${esc(linkCard())}" target="_blank" rel="noopener">Abrir cardápio</a></div>`)+`<div class="wrap sub">${vCardCfg()}
   <div class="panel"><h3>Produtos no cardápio</h3><p class="muted">Ligue ou desligue cada produto. "Sempre mostrar" serve para o que você não controla no estoque (ex.: espeto feito na hora).</p>
@@ -1251,16 +1253,16 @@ function editProd(id,tipoNovo){
 }
 
 /* ---- preços por canal (retirada, iFood, 99Food lado a lado) ---- */
-const ACR_PAD={ifood:23,'99food':9};
+const ACR_PAD={ifood:27,'99food':12};
 function openPrecos(){if(!['produtos','tabelas','tiposvenda'].every(k=>S.nuvem.has(k))){toast('Ainda carregando os dados. Confira a internet e tente de novo.');return}
   const tabs=lista(S.cad.tabelas),canalDe=t=>Object.keys(CANAL_RE).find(k=>CANAL_RE[k].test(t.nome));
   const cols=tabs.map(t=>({id:t.id,nome:t.nome,canal:canalDe(t),acr:num(t.acr)||(num(t.taxa)?0:ACR_PAD[canalDe(t)]||0)}));
   Object.keys(CANAL).filter(k=>!cols.some(c=>c.canal===k)).forEach(k=>cols.push({id:S.cad.tabelas[k]?newId('tabelas'):k,nome:CANAL[k],canal:k,acr:ACR_PAD[k],novo:true}));
-  const ps=lista(S.prod).filter(p=>p.tipo!=='insumo'),g={};ps.forEach(p=>(g[p.cat||'Outros']??=[]).push(p));
+  const ps=lista(S.prod).filter(p=>p.tipo!=='insumo'&&!ehParte(p)),g={};ps.forEach(p=>(g[p.cat||'Outros']??=[]).push(p));
   if(!ps.length){toast('Cadastre primeiro os produtos que você vende.');return}
   const fx=v=>num(v)?num(v).toFixed(2).replace('.',','):'';
   const cel=(p,k,nome,v)=>`<label><span>${esc(nome)}</span><input data-pc="${esc(k)}" inputmode="decimal" autocomplete="off" aria-label="${esc(nome+': '+p.nome)}" value="${fx(v)}"></label>`;
-  openDlg('Preços por canal',`<p class="help">Retirada é o preço normal: balcão, WhatsApp e cardápio digital. Em cinza aparece o preço sugerido; ele só vale depois de preenchido e salvo. Canal vazio usa o preço de retirada.</p>
+  openDlg('Preços por canal',`<p class="help">Retirada é o preço normal: balcão, WhatsApp e cardápio digital. Em cinza aparece o preço sugerido; ele só vale depois de preenchido e salvo. Canal vazio usa o preço de retirada. Partes de outro produto (ex.: o arroz da jantinha) não aparecem aqui.</p>
   <div class="f2">${cols.map(c=>`<label>${esc(c.nome)}: acréscimo sobre a retirada (%)<input data-acr="${esc(c.id)}" inputmode="decimal" value="${c.acr?nf(c.acr):''}" placeholder="0"></label>`).join('')}</div>
   <div class="row"><button type="button" class="btn" id="pcVaz">Preencher os vazios</button><button type="button" class="btn" id="pcTudo">Recalcular todos</button></div>
   <p class="help">Conta: retirada + acréscimo, arredondado para cima e terminando em ,90.</p>
