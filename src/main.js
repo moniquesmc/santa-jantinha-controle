@@ -5,6 +5,7 @@ import {firebaseConfig,DONA_HASH} from './config.js';
 import {temSerial,portaImp,escolheImp,imprimeSerial,escpos} from './impressora.js';
 import {LOGO_PNG} from './logo-imp.js';
 import {preparaSom,somLiberado,somTocando,tocaBuzina,paraBuzina} from './buzina.js';
+import {comLoja} from './loja.js';
 
 /* ================= utilidades ================= */
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -115,8 +116,8 @@ const cxF=d=>S.caixas[d]?.t?S.caixas[d]:null;
 function movDoc(tipo,desc,ch,extra={}){return {tipo,t:Date.now(),dia:agora(),desc,ch,por:S.email,porNome:S.nome||S.email,...extra}}
 
 /* ---- notinhas (vias da churrasqueira, da cozinha e do cliente) ---- */
-/* endereço e WhatsApp: valem os da aba Cardápio; enquanto estiverem vazios lá, usa estes */
-const NOTA={end:'Rua PB11 - Parque Brasília 2ª Etapa',whats:'62994868207',frase:['Feito com fé, servido com amor.','Deus abençoe a sua mesa!']};
+/* endereço e WhatsApp: os da aba Cardápio ou, se vazios lá, os de src/loja.js */
+const NOTA={frase:['Feito com fé, servido com amor.','Deus abençoe a sua mesa!']};
 const telBr=v=>{const n=String(v||'').replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,'');return n.length>=10?`(${n.slice(0,2)}) ${n.slice(2,-4)}-${n.slice(-4)}`:v};
 const autoPrint=()=>localStorage.getItem('sj-autoprint')==='1';
 const impDireta=()=>localStorage.getItem('sj-imp')==='1';/* este aparelho já ligou a impressora USB */
@@ -137,8 +138,8 @@ function viaCozinha(p){const cli=cliP(p),tb=S.cad.tabelas?.[p.tabela]?.nome,o=[{
   o.push({t:'Entrega: '+(cadNome('entregas',p.entrega)||'-')},{hr:1});
   (p.itens||[]).forEach(i=>{o.push({t:`${nf(i.q,2)}x ${nomeIt(i)}`,b:1,h:2});if(i.obs)o.push({t:'>> '+i.obs,b:1})});
   if(p.obs)o.push({hr:1},{t:'OBS: '+p.obs,b:1,h:2});return o}
-function viaCliente(p){const cli=cliP(p),k=S.cfg.card||{},o=[{logo:1}];
-  o.push({t:k.end||NOTA.end,c:1},{t:'WhatsApp: '+telBr(k.whats||NOTA.whats),c:1});
+function viaCliente(p){const cli=cliP(p),k=comLoja(S.cfg.card),o=[{logo:1}];
+  o.push({t:k.end,c:1},{t:'WhatsApp: '+telBr(k.whats),c:1});
   o.push({hr:1},{t:'Pedido #'+p.num,c:1,b:1,w:2,h:2});if(p.canal)o.push({t:`${CANAL[p.canal]||p.canal} ${p.canalNum||''}`,c:1,b:1});
   o.push({t:`${brDia(p.data)} · ${p.hora||''}`,c:1});if(cli)o.push({t:'Cliente: '+cli});if(p.retirada)o.push({t:'Retirar: '+retTxt(p),b:1});o.push({hr:1});
   (p.itens||[]).forEach(i=>{o.push({e:`${nf(i.q,2)}x ${nomeIt(i)}`,d:brl(num(i.q)*num(i.p))});if(i.obs)o.push({t:'  '+i.obs})});o.push({hr:1});
@@ -1017,7 +1018,7 @@ function dispVenda(p){if(p.cardEsc===false)return true;const ch=baixaVenda(p.id,
 let cardT=0,cardSujo=false;function agendaCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;clearTimeout(cardT);cardT=setTimeout(syncCard,2500)}
 function syncCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;const want={};
   lista(S.prod).filter(p=>(p.tipo==='acabado'||p.tipo==='kit')&&num(p.venda)>0&&p.cardapio!==false).forEach(p=>{want[p.id]={nome:p.nome,preco:r2(num(p.venda)),cat:p.cat||'Outros',desc:p.desc||'',porcao:S.rec[p.id]?.porcao||'',disp:dispVenda(p),foto:S.fotos[p.id]?.img||''}});
-  const ci=S.cfg.card||{};want._info={whats:ci.whats||'',end:ci.end||'',horario:ci.horas?resumoHoras(ci.horas):ci.horario||'',horas:ci.horas||null,maps:ci.maps||'',pix:ci.pix||'',pgs:lista(S.cad.pagamentos).map(x=>({id:x.id,nome:x.nome,band:x.band||''})),ens:lista(S.cad.entregas).map(x=>({id:x.id,nome:x.nome,taxa:num(x.taxa)})),aviso:ci.aviso||'',aberto:ci.aberto!==false,ag:{...AGPAD,...(ci.ag||{})},cats:lista(S.cad.categorias).map(c=>c.nome)};
+  const ci=comLoja(S.cfg.card);want._info={whats:ci.whats||'',end:ci.end||'',horario:ci.horas?resumoHoras(ci.horas):ci.horario||'',horas:ci.horas||null,maps:ci.maps||'',pix:ci.pix||'',pgs:lista(S.cad.pagamentos).map(x=>({id:x.id,nome:x.nome,band:x.band||''})),ens:lista(S.cad.entregas).map(x=>({id:x.id,nome:x.nome,taxa:num(x.taxa)})),aviso:ci.aviso||'',aberto:ci.aberto!==false,ag:{...AGPAD,...(ci.ag||{})},cats:lista(S.cad.categorias).map(c=>c.nome)};
   const strip=o=>{const {id,...r}=o||{};return JSON.stringify(Object.keys(r).sort().map(k=>[k,r[k]]))};
   const bt=batch();let n=0;
   for(const[k,v]of Object.entries(want)){if(!S.card[k]||strip(S.card[k])!==strip(v)){bt.set(ref('cardapio/'+k),v);n++}}
@@ -1036,7 +1037,7 @@ const hTxt=v=>{const [h,m]=v.split(':');return +m?`${+h}h${m}`:`${+h}h`};
 function resumoHoras(h){const g=[];DORD.forEach(d=>{const x=h[d];const k=x&&x.on&&x.t?.length?x.t.map(p=>hTxt(p.a)+' às '+hTxt(p.f)).join(' e '):'fechado';const l=g.at(-1);if(l&&l.k===k)l.d.push(d);else g.push({k,d:[d]})});
   const ab=n=>DIAS[n].slice(0,3).toLowerCase();return g.filter(x=>x.k!=='fechado').map(x=>(x.d.length>1?`${ab(x.d[0])} a ${ab(x.d.at(-1))}`:ab(x.d[0]))+', '+x.k).join(' · ')||'Sem horário definido'}
 const AGPAD={on:true,int:15,ant:30,fim:15,dias:0};
-function vCardCfg(){const ci=S.cfg.card||{};const its=Object.entries(S.card).filter(([k])=>k!=='_info');const on=its.filter(([,v])=>v.disp).length;const ab=ci.aberto!==false;const ag={...AGPAD,...(ci.ag||{})};
+function vCardCfg(){const ci=comLoja(S.cfg.card);const its=Object.entries(S.card).filter(([k])=>k!=='_info');const on=its.filter(([,v])=>v.disp).length;const ab=ci.aberto!==false;const ag={...AGPAD,...(ci.ag||{})};
   const sel=(id,v,ops)=>`<select id="${id}">${ops.map(([x,t])=>`<option value="${x}" ${+v===x?'selected':''}>${t}</option>`).join('')}</select>`;
   return `<div class="panel lojaSt ${ab?'ok':'off'}"><div class="row" style="justify-content:space-between;align-items:center;gap:14px"><div><h3 style="margin:0">${ab?'Restaurante aberto para pedidos':'Restaurante fechado: cardápio sem pedidos'}</h3><p class="muted" style="margin:4px 0 0">${ab?'Os clientes pedem pelo cardápio dentro do horário de funcionamento. Fora do horário, só dá para agendar (se o agendamento estiver ligado).':'Os clientes veem o cardápio, mas não conseguem pedir nem agendar até você abrir de novo.'}</p></div>${adm()?`<button class="btn ${ab?'d':'p'}" id="lojaTg" style="flex:none">${ab?'Fechar restaurante':'Abrir para pedidos'}</button>`:''}</div></div>
   `+`<div class="panel"><h3>Link do cardápio</h3><p class="muted">Mande este link para os clientes (WhatsApp, Instagram). Os preços vêm dos produtos e o que acabou no estoque some sozinho.</p>
