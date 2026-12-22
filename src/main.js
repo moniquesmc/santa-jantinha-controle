@@ -73,6 +73,8 @@ let view='inicio',filtro={q:'',tipo:'',dia:hoje(),contas:'aberto',ctipo:'pagar'}
 const P=id=>S.prod[id];
 const lista=(o)=>Object.values(o).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
 const temRec=p=>p&&p.tipo!=='insumo'&&S.rec[p.id]&&(S.rec[p.id].itens||[]).length>0;
+/* parte de outro produto (ex.: arroz 135 g da jantinha): sem preço de venda e usada em alguma ficha. Fica no estoque e na ficha, mas não nas telas de preço e de cardápio */
+const ehParte=p=>p.tipo!=='insumo'&&!num(p.venda)&&Object.entries(S.rec).some(([k,x])=>k!==p.id&&S.prod[k]&&(x.itens||[]).some(i=>i.r===p.id));
 function custo(p,d=0){if(!p||d>6)return 0;if(temRec(p)){const r=S.rec[p.id];return (r.itens||[]).reduce((s,it)=>s+itemCusto(it,d),0)/(num(r.rend)||1)}return num(p.custo)}
 function itemCusto(it,d=0){const p=P(it.r);return p?num(it.q)*(num(it.fc)||1)*custo(p,d+1):0}
 function sugerido(c){const v=S.cfg.modo==='markup'?c*(num(S.cfg.markup)||3):c/((num(S.cfg.cmv)||40)/100);return Math.ceil(v*2)/2}
@@ -179,6 +181,24 @@ function vImpressora(){const lig=impDireta();return `<div class="panel">
   <p class="help" style="margin-top:12px">Na janela que abrir, escolha <b>MP-4200 TH Miniprinter</b> e toque em Conectar. É só uma vez por computador.</p>`}</div>
   ${avisoImp()}<div class="panel"><h3>Imprimir sozinho</h3><label class="chk"><input type="checkbox" id="autoPr" ${autoPrint()?'checked':''}> Imprimir cada pedido novo sem precisar tocar em nada (neste aparelho)</label>
   <p class="help">Saem três notinhas: a da churrasqueira (só os espetos), a da cozinha (pedido inteiro) e a do cliente. Pedido sem espeto não gera a da churrasqueira. Vale para pedidos lançados em qualquer aparelho, inclusive os do iFood, com o app aberto aqui. Ligue em um computador só, para não sair repetido.</p></div>`}
+
+/* ---- folha de medidas para colar na cozinha ---- */
+/* jantinhas: medidas ditadas pela Monique em 22/12/2026. Porções e espetos: o peso que está no cadastro do produto (tamanho da porção ou nome) */
+const MEDIDAS=[['Jantinha pequena',[['Arroz',150],['Feijão',100],['Mandioca',60],['Vinagrete',50],['Farofa',50]]],['Jantinha grande',[['Arroz',250],['Feijão',150],['Mandioca',80],['Vinagrete',50],['Farofa',50]]]];
+const RE_PESO=/(\d+(?:[.,]\d+)?)\s*(kg|grs?|g|ml)(?![a-zà-ú])\.?/i;
+const pesoTxt=v=>{const s=String(v??'').trim(),m=s.match(RE_PESO);return m?`${m[1]} ${/^g/i.test(m[2])?'g':m[2].toLowerCase()}`:/^\d+([.,]\d+)?$/.test(s)?s+' g':''};
+function medidasCat(re){return lista(S.prod).filter(p=>p.tipo!=='insumo'&&num(p.venda)>0&&p.cardapio!==false&&re.test(p.cat||'')).map(p=>({nome:p.nome.replace(RE_PESO,'').replace(/^espetinho de /i,'').trim(),peso:pesoTxt(S.rec[p.id]?.porcao)||pesoTxt(p.nome)}))}
+function folhaMedidas(){const por=medidasCat(/^por[cç]/i),esp=medidasCat(/^espet/i),g=[...MEDIDAS.map(([n,it])=>({n,it:it.map(([nome,q])=>({nome,peso:q+' g'})),tot:it.reduce((a,x)=>a+x[1],0)})),{n:'Porções',it:por.filter(x=>x.peso)},{n:'Espetos',it:esp.filter(x=>x.peso)}].filter(x=>x.it.length);
+  return {g,falta:[...por,...esp].filter(x=>!x.peso).map(x=>x.nome)}}
+function viaMedidas(){const o=[{t:'MEDIDAS DA COZINHA',c:1,b:1,w:2,h:2}];
+  folhaMedidas().g.forEach(x=>{o.push({hr:1},{t:x.n.toUpperCase(),c:1,b:1,w:2,h:2},{t:' '});x.it.forEach(i=>o.push({e:i.nome,d:i.peso,b:1,w:2,h:2}));if(x.tot)o.push({t:' '},{e:'Total sem o espeto',d:x.tot+' g',h:2})});
+  o.push({hr:1},{t:'Impresso em '+brDia(hoje()),c:1});return o}
+async function imprimeMedidas(){const v=[viaMedidas()];if(!impDireta()){imprimeJanela(v,'Medidas da cozinha');return}
+  try{await imprimeSerial(escpos(v));toast('Folha de medidas impressa.')}catch(e){console.warn('impressora',e);toast('A folha não imprimiu. '+e.message)}}
+function vMedidas(){const {g,falta}=folhaMedidas();return `<div class="panel"><div class="row"><button type="button" class="btn p" id="medImp">Imprimir medidas</button></div>
+  <p class="help" style="margin-top:12px">${impDireta()?'Sai uma folha na impressora, com letra grande, para colar na cozinha.':'Este aparelho não está ligado à impressora: vai abrir a janela de impressão comum. Para sair direto na Bematech, use o computador dela.'}</p></div>
+  ${g.map(x=>`<div class="panel"><h3>${esc(x.n)}</h3><table class="med"><tbody>${x.it.map(i=>`<tr><td>${esc(i.nome)}</td><td>${esc(i.peso)}</td></tr>`).join('')}${x.tot?`<tr><th scope="row">Total sem o espeto</th><th>${x.tot} g</th></tr>`:''}</tbody></table></div>`).join('')}
+  ${falta.length?`<div class="note"><b>Sem peso no cadastro, por isso fora da folha:</b> ${falta.map(esc).join(', ')}. Para incluir, preencha "Tamanho da porção" no produto (ex.: 150 g).</div>`:''}`}
 
 /* ---- busca geral (com histórico e período) ---- */
 const BS={per:'rec',de:'',ate:'',tipo:'',cache:{}};
@@ -586,7 +606,7 @@ function listaProd(){const t=filtro.q.trim().toLowerCase();const ps=lista(S.prod
   const ord=k=>['Kit','Produto acabado','Insumo'].indexOf(k.split(' · ')[0]);
   return Object.keys(g).sort((a,b)=>ord(a)-ord(b)||a.localeCompare(b,'pt-BR')).map(k=>`<div class="grp">${esc(k)}</div><div class="list">${g[k].map(cardProd).join('')}</div>`).join('')}
 let chkSt='';
-const CHK=[['venda','Sem preço de venda',p=>p.tipo!=='insumo'&&!num(p.venda)&&p.cardapio!==false],['ficha','Sem ficha técnica',p=>p.tipo!=='insumo'&&!temRec(p)&&!num(p.custo)],['min','Sem estoque mínimo',p=>p.tipo!=='kit'&&!num(p.min)],['foto','Sem foto (cardápio)',p=>p.tipo!=='insumo'&&num(p.venda)>0&&p.cardapio!==false&&!S.fotos[p.id]],['cat','Sem categoria',p=>!p.cat],['est','Sem estação da cozinha',p=>p.tipo==='acabado'&&num(p.venda)>0&&ESTS().length&&!estDe(p)&&!/bebid|refri|cervej|suco|agua|água/i.test((p.cat||'')+' '+p.nome)],['estim','Custo marcado como estimativa',p=>!!p.est]];
+const CHK=[['venda','Sem preço de venda',p=>p.tipo!=='insumo'&&!num(p.venda)&&p.cardapio!==false&&!ehParte(p)],['ficha','Sem ficha técnica',p=>p.tipo!=='insumo'&&!temRec(p)&&!num(p.custo)],['min','Sem estoque mínimo',p=>p.tipo!=='kit'&&!num(p.min)],['foto','Sem foto (cardápio)',p=>p.tipo!=='insumo'&&num(p.venda)>0&&p.cardapio!==false&&!S.fotos[p.id]],['cat','Sem categoria',p=>!p.cat],['est','Sem estação da cozinha',p=>p.tipo==='acabado'&&num(p.venda)>0&&ESTS().length&&!estDe(p)&&!/bebid|refri|cervej|suco|agua|água/i.test((p.cat||'')+' '+p.nome)],['estim','Custo marcado como estimativa',p=>!!p.est]];
 function vConferir(){if(!adm())return '';const ps=lista(S.prod);const cs=CHK.map(([k,n,f])=>[k,n,ps.filter(f)]).filter(x=>x[2].length);const tot=new Set(cs.flatMap(x=>x[2].map(p=>p.id))).size;
   if(!cs.length)return `<div class="note okn" style="margin-top:12px">✓ Todos os produtos estão completos.</div>`;
   const sel=cs.find(x=>x[0]===chkSt);
@@ -754,6 +774,7 @@ const SUBS={atualizar:['Atualizar o app','Carregar a versão mais nova','<path d
   hist:['Histórico da equipe','Quem lançou, alterou ou apagou','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
   apps:['iFood e 99Food','Pedidos dos aplicativos entram sozinhos aqui','<path d="M5 17a2 2 0 104 0 2 2 0 00-4 0zM15 17a2 2 0 104 0 2 2 0 00-4 0z"/><path d="M9 17h6M3 6h9v8M15 8h3l3 5v4h-2"/>'],
   impressora:['Impressora','Notinhas da churrasqueira, da cozinha e do cliente','<path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v7H6z"/>'],
+  medidas:['Medidas da cozinha','Folha com o peso de cada alimento para imprimir','<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/>'],
   buzina:['Buzina de pedidos','Som alto quando chega pedido do cardápio online','<path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/>'],
   zerar:['Zerar lançamentos de teste','Começar do zero mantendo produtos e cadastros','<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>']};
 const ZERAR=[['pedidos','Vendas'],['encomendas','Pedidos online'],['delivery','Pedidos do iFood e do 99Food'],['movs','Produção, perdas, contagens e compras no estoque'],['compras','Compras'],['contas','Contas a pagar e a receber'],['caixas','Fechamentos de caixa'],['lotes','Lotes e validades']];
@@ -796,6 +817,7 @@ const DUV=[
   ['Como faço cada pessoa abrir numa tela diferente?','Em Configurações › Equipe, escolha "Abre em" para cada pessoa (ex.: churrasqueira → Cozinha; caixa → Balcão). Em Configurações › Aparência dá para escolher a tela inicial só deste aparelho.'],
   ['Como uso a tela de Balcão?','Na aba <a href="#balcao">Balcão</a>, toque nos produtos (os mais vendidos aparecem primeiro), ajuste a quantidade com + e −, escolha o tipo de venda e a forma de pagamento e toque em "Finalizar pedido". O pedido é salvo na hora, baixa o estoque e vai para a Cozinha.'],
   ['Como imprimo as notinhas?','Ligue a impressora em Configurações › <a href="#ajustes/impressora">Impressora</a> (só uma vez por computador). Depois, abra um pedido e toque em "Imprimir todas as vias": sai uma para a churrasqueira, só com os espetos, uma para a cozinha, com o pedido inteiro, e uma para o cliente, com os valores. Na aba Cozinha, o botão "Imprimir" tira só a da cozinha.'],
+  ['Como imprimo as medidas para colar na cozinha?','Em Configurações › <a href="#ajustes/medidas">Medidas da cozinha</a>, toque em "Imprimir medidas". Sai uma folha com o peso de cada alimento das jantinhas, das porções e dos espetos que têm peso no cadastro.'],
   ['Dá para imprimir sozinho?','Sim. No computador da impressora, ligue "Imprimir cada pedido novo" em Configurações › <a href="#ajustes/impressora">Impressora</a>. Vale para pedidos lançados em qualquer aparelho, com o app aberto ali. Se faltar papel ou a impressora estiver desligada, a aba Cozinha avisa e deixa imprimir de novo.'],
   ['E se a internet cair?','Pode continuar usando. Aparece uma faixa avisando que está sem internet; tudo o que você lançar fica guardado no aparelho e sobe sozinho quando a internet voltar. Só não feche o navegador antes de voltar a internet.'],
   ['Onde vejo o que cada pessoa fez?','Em Configurações › Histórico da equipe (para quem tem acesso Total). Mostra quem lançou, alterou ou apagou cada coisa, com data e hora. Dá para filtrar por pessoa.'],
@@ -990,6 +1012,7 @@ function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=
    hist:vHist,
    apps:vApps,
    impressora:vImpressora,
+   medidas:vMedidas,
    buzina:vBuzina,
    duvidas:vDuvidas,
    cardapio:vCardCfg,
@@ -1025,7 +1048,7 @@ function syncCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;const want={};
   for(const[k,v]of Object.entries(want)){if(!S.card[k]||strip(S.card[k])!==strip(v)){bt.set(ref('cardapio/'+k),v);n++}}
   for(const k of Object.keys(S.card))if(!want[k]){bt.delete(ref('cardapio/'+k));n++}
   if(n&&n<450)bt.commit().catch(e=>console.warn('cardápio',e))}
-function vCardapio(){const ps=lista(S.prod).filter(p=>p.tipo==='acabado'||p.tipo==='kit').sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.nome.localeCompare(b.nome));
+function vCardapio(){const ps=lista(S.prod).filter(p=>(p.tipo==='acabado'||p.tipo==='kit')&&!ehParte(p)).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.nome.localeCompare(b.nome));
   const st=p=>!num(p.venda)?['muted','Sem preço de venda: não aparece']:p.cardapio===false?['muted','Escondido por você']:!dispVenda(p)?['warn','Acabou no estoque: escondido']:['ok','Aparecendo'];
   return hero('Cardápio digital','O que os clientes veem no link. Preços vêm dos produtos; o que acaba no estoque some sozinho.',`<div class="row"><button class="btn" data-act="precos">Preços por canal</button><a class="btn p" href="${esc(linkCard())}" target="_blank" rel="noopener">Abrir cardápio</a></div>`)+`<div class="wrap sub">${vCardCfg()}
   <div class="panel"><h3>Produtos no cardápio</h3><p class="muted">Ligue ou desligue cada produto. "Sempre mostrar" serve para o que você não controla no estoque (ex.: espeto feito na hora).</p>
@@ -1230,16 +1253,16 @@ function editProd(id,tipoNovo){
 }
 
 /* ---- preços por canal (retirada, iFood, 99Food lado a lado) ---- */
-const ACR_PAD={ifood:23,'99food':9};
+const ACR_PAD={ifood:27,'99food':12};
 function openPrecos(){if(!['produtos','tabelas','tiposvenda'].every(k=>S.nuvem.has(k))){toast('Ainda carregando os dados. Confira a internet e tente de novo.');return}
   const tabs=lista(S.cad.tabelas),canalDe=t=>Object.keys(CANAL_RE).find(k=>CANAL_RE[k].test(t.nome));
   const cols=tabs.map(t=>({id:t.id,nome:t.nome,canal:canalDe(t),acr:num(t.acr)||(num(t.taxa)?0:ACR_PAD[canalDe(t)]||0)}));
   Object.keys(CANAL).filter(k=>!cols.some(c=>c.canal===k)).forEach(k=>cols.push({id:S.cad.tabelas[k]?newId('tabelas'):k,nome:CANAL[k],canal:k,acr:ACR_PAD[k],novo:true}));
-  const ps=lista(S.prod).filter(p=>p.tipo!=='insumo'),g={};ps.forEach(p=>(g[p.cat||'Outros']??=[]).push(p));
+  const ps=lista(S.prod).filter(p=>p.tipo!=='insumo'&&!ehParte(p)),g={};ps.forEach(p=>(g[p.cat||'Outros']??=[]).push(p));
   if(!ps.length){toast('Cadastre primeiro os produtos que você vende.');return}
   const fx=v=>num(v)?num(v).toFixed(2).replace('.',','):'';
   const cel=(p,k,nome,v)=>`<label><span>${esc(nome)}</span><input data-pc="${esc(k)}" inputmode="decimal" autocomplete="off" aria-label="${esc(nome+': '+p.nome)}" value="${fx(v)}"></label>`;
-  openDlg('Preços por canal',`<p class="help">Retirada é o preço normal: balcão, WhatsApp e cardápio digital. Em cinza aparece o preço sugerido; ele só vale depois de preenchido e salvo. Canal vazio usa o preço de retirada.</p>
+  openDlg('Preços por canal',`<p class="help">Retirada é o preço normal: balcão, WhatsApp e cardápio digital. Em cinza aparece o preço sugerido; ele só vale depois de preenchido e salvo. Canal vazio usa o preço de retirada. Partes de outro produto (ex.: o arroz da jantinha) não aparecem aqui.</p>
   <div class="f2">${cols.map(c=>`<label>${esc(c.nome)}: acréscimo sobre a retirada (%)<input data-acr="${esc(c.id)}" inputmode="decimal" value="${c.acr?nf(c.acr):''}" placeholder="0"></label>`).join('')}</div>
   <div class="row"><button type="button" class="btn" id="pcVaz">Preencher os vazios</button><button type="button" class="btn" id="pcTudo">Recalcular todos</button></div>
   <p class="help">Conta: retirada + acréscimo, arredondado para cima e terminando em ,90.</p>
@@ -1609,6 +1632,7 @@ document.addEventListener('click',async e=>{
   else if(d.cmdest)imprimeVias(S.pedidos.find(x=>x.id===d.cmdest),'est');
   else if(d.reimp){t.disabled=true;const f=impFalha.get(d.reimp),p=S.pedidos.find(x=>x.id===d.reimp);if(p)await imprimeVias(p,f?.qual);else{impFalha.delete(d.reimp);rerender()}}
   else if(t.id==='impCon'){try{await escolheImp();localStorage.setItem('sj-imp','1');impOk=true;toast('Impressora conectada. Faça um teste.');rerender()}catch(e){if(e.name!=='NotFoundError')toast('Não consegui conectar. Tente de novo.')}}
+  else if(t.id==='medImp'){t.disabled=true;await imprimeMedidas();t.disabled=false}
   else if(t.id==='impSai'){const p=await portaImp();await p?.forget?.().catch(()=>{});localStorage.removeItem('sj-imp');impOk=false;toast('Impressora desconectada do app.');rerender()}
   else if(t.id==='impTeste'){t.disabled=true;const it=(q,nome,p)=>({q,nome,p});await imprimeVias({id:'teste',num:'TESTE',teste:true,data:hoje(),hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),cliNome:'João da Conceição',itens:[it(2,'Espeto de coração (exemplo)',10),it(1,'Jantinha completa com feijão, arroz e mandioca (exemplo)',25)],subtotal:45,total:45,obs:'Teste de impressão: sem cebola'});t.disabled=false}
   else if(d.lcp!=null&&t.dataset.lcp!==undefined){const g=listaCompras();try{await navigator.clipboard.writeText(txtLista(d.lcp,g[d.lcp]||[]));toast('Lista copiada. Cole no WhatsApp.')}catch(_){toast('Não deu para copiar neste aparelho.')}}
