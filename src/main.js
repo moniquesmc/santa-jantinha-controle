@@ -5,7 +5,7 @@ import {firebaseConfig,DONA_HASH} from './config.js';
 import {temSerial,portaImp,escolheImp,imprimeSerial,escpos} from './impressora.js';
 import {LOGO_PNG} from './logo-imp.js';
 import {preparaSom,somLiberado,somTocando,tocaBuzina,paraBuzina} from './buzina.js';
-import {comLoja} from './loja.js';
+import {comLoja,LINK_CARDAPIO} from './loja.js';
 import {soTel} from './tel.js';
 
 /* ================= utilidades ================= */
@@ -1014,7 +1014,7 @@ function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=
   return `<div class="hero"><div class="wrap">${back}<h1>${n}</h1><p>${d}</p></div></div><div class="wrap sub">${corpo[sub]()}</div>`}
 
 /* ================= cardápio digital (site público) ================= */
-const linkCard=()=>new URL('cardapio.html',location.href.split('#')[0]).href;
+const linkCard=()=>LINK_CARDAPIO;
 function dispVenda(p){if(p.cardEsc===false)return true;const ch=baixaVenda(p.id,1);return Object.entries(ch).every(([k,c])=>{const x=P(k);return !x||x.tipo!=='acabado'||num(x.estoque)+num(c.d)>=-1e-9})}
 let cardT=0,cardSujo=false;function agendaCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;clearTimeout(cardT);cardT=setTimeout(syncCard,2500)}
 function syncCard(){if(!S.ready||!S.cardOk||!S.cfgOk)return;const want={};
