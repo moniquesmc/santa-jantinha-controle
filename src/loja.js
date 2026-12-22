@@ -5,7 +5,6 @@ export const LOJA={
   whats:'62994868207',
   /* ponto da loja no mapa, enviado pela Monique (buscar pelo endereço cai em outra rua) */
   maps:'https://www.google.com/maps/search/?api=1&query=-16.3244056,-48.916885',
-  mapsObs:'No mapa pode aparecer 31. Na placa da casa está 34.',
   horas:Object.fromEntries([0,1,2,3,4,5,6].map(d=>[d,TODO_DIA]))};
 /* o mapa padrão só serve para o endereço padrão */
-export const comLoja=c=>{c=c||{};const end=c.end||LOJA.end;const maps=c.maps||(end===LOJA.end?LOJA.maps:'');return {...c,end,whats:c.whats||LOJA.whats,maps,mapsObs:maps===LOJA.maps?LOJA.mapsObs:'',horas:c.horas||(c.horario?null:LOJA.horas)}};
+export const comLoja=c=>{c=c||{};const end=c.end||LOJA.end;return {...c,end,whats:c.whats||LOJA.whats,maps:c.maps||(end===LOJA.end?LOJA.maps:''),horas:c.horas||(c.horario?null:LOJA.horas)}};
