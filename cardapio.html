@@ -90,7 +90,7 @@ footer{text-align:center;color:var(--soft);font-size:12.5px;padding:26px 0 120px
 /* folha do pedido */
 .sheet{position:fixed;inset:0;z-index:9;background:rgba(30,10,8,.5);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
 .sheet.show{opacity:1;pointer-events:auto}
-.box{background:var(--creme);width:100%;max-width:640px;border-radius:24px 24px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;transform:translateY(30px);transition:transform .25s}
+.box{overscroll-behavior:contain;background:var(--creme);width:100%;max-width:640px;border-radius:24px 24px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;transform:translateY(30px);transition:transform .25s}
 .sheet.show .box{transform:none}
 .grab{width:44px;height:5px;border-radius:9px;background:#d9c7ab;margin:6px auto 10px}
 .box h2{font-family:Fraunces,Georgia,serif;font-size:24px;margin:0 0 12px;color:var(--vinho);display:flex;justify-content:space-between;align-items:center}
@@ -161,6 +161,6 @@ footer{text-align:center;color:var(--soft);font-size:12.5px;padding:26px 0 120px
   <p id="msg" aria-live="polite"></p>
  </div>
 </div>
-<script type="module" src="cardapio.js?v=20261222032011"></script>
+<script type="module" src="cardapio.js?v=20261222033059"></script>
 </body>
 </html>
