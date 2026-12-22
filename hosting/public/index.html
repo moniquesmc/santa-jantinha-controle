@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cardápio · Santa Jantinha</title>
+<meta name="description" content="Cardápio da Santa Jantinha: espetinhos na brasa e jantinha completa, para retirada. Monte seu pedido pelo celular.">
+<meta name="theme-color" content="#5a0d10">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://santa-jantinha.web.app/">
+<meta property="og:title" content="Santa Jantinha · Cardápio">
+<meta property="og:description" content="Espetinho na brasa e jantinha completa. Monte seu pedido pelo celular.">
+<meta property="og:image" content="https://santa-jantinha.web.app/icon-512.png">
+<link rel="canonical" href="https://santa-jantinha.web.app/">
+<link rel="icon" href="/sj-icone-48.png">
+<link rel="apple-touch-icon" href="/sj-apple-180.png">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#5a0d10;color:#fff;font:16px/1.5 system-ui,-apple-system,sans-serif;text-align:center}
+img{width:112px;height:112px;border-radius:50%;background:#faf4e8;padding:8px;box-sizing:border-box;object-fit:contain}
+a,button{display:inline-block;margin:6px;padding:12px 20px;border:0;border-radius:99px;background:#faf4e8;color:#5a0d10;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+</style>
+</head>
+<body>
+<main><img src="/logo.webp" alt="Santa Jantinha"><div id="estado"><p>Carregando o cardápio…</p></div></main>
+<script>
+/* Esta página só dá o endereço. O cardápio de verdade é o cardapio.html publicado no GitHub Pages:
+   ao publicar lá, este endereço atualiza sozinho, sem precisar publicar aqui de novo. */
+(async()=>{
+  const FONTE='https://moniquesmc.github.io/santa-jantinha-controle/';
+  try{
+    const r=await fetch(FONTE+'cardapio.html',{cache:'no-cache',signal:AbortSignal.timeout?AbortSignal.timeout(20000):undefined});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const html=(await r.text())
+      .replace(/(\s(?:src|href)=")(?!https?:|data:|#|\/)([^"]+")/g,(_,a,b)=>a+FONTE+b)
+      .replace(/<meta property="og:[^>]*>\n?/g,'');
+    if(!html.includes('cardapio.js'))throw new Error('página inesperada');
+    document.open();document.write(html);document.close();
+  }catch(e){
+    console.warn('cardápio',e);
+    document.getElementById('estado').innerHTML='<p>Não deu para abrir o cardápio agora.</p><button onclick="location.reload()">Tentar de novo</button><a href="https://wa.me/5562994868207">Pedir pelo WhatsApp</a>';
+  }
+})();
+</script>
+<noscript>Para ver o cardápio, ligue o JavaScript do navegador.</noscript>
+</body>
+</html>

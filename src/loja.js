@@ -8,3 +8,5 @@ export const LOJA={
   horas:Object.fromEntries([0,1,2,3,4,5,6].map(d=>[d,TODO_DIA]))};
 /* o mapa padrão só serve para o endereço padrão */
 export const comLoja=c=>{c=c||{};const end=c.end||LOJA.end;return {...c,end,whats:c.whats||LOJA.whats,maps:c.maps||(end===LOJA.end?LOJA.maps:''),horas:c.horas||(c.horario?null:LOJA.horas)}};
+/* endereço que os clientes usam (Firebase Hosting, pasta hosting/) */
+export const LINK_CARDAPIO='https://santa-jantinha.web.app/';
