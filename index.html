@@ -318,6 +318,10 @@ details.mais{padding:12px 16px}details.mais .list{margin-top:12px}
 .passo .ing{background:var(--bg)}.f3c{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}details.lt{border:0;background:none;padding:0;margin:0}details.lt summary{font-size:13px;color:var(--soft);min-height:0}details.lt[open] summary{margin-bottom:8px}
 .rodape{position:sticky;bottom:0;margin:0 -18px -18px;padding:12px 18px;background:var(--side);border-top:1px solid var(--line);display:flex;gap:14px;align-items:center;justify-content:space-between;z-index:2}.rodape b{font-size:17px}.rodape small{display:block;color:var(--soft);font-size:13px;line-height:1.4}.rodape small b{font-size:inherit;color:var(--ink)}.rodape .btn{flex:none}
 @media(max-width:480px){.rodape .btn.big{font-size:15px;padding:8px 14px}}
+/* aviso da buzina */
+#buz{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:30;width:min(560px,calc(100vw - 24px));display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.3)}#buz[hidden]{display:none}
+#dlg>#buz{position:sticky;top:0;left:0;transform:none;width:auto;border-radius:0;box-shadow:none;z-index:3}#dlg:has(>#buz:not([hidden]))>.dh{position:static}
+#buz.ped{background:#b3261e;color:#fff}#buz b{display:block}#buz small{opacity:.9}#buz .btn{background:#fff;color:#1d1d1f;border-color:#fff}
 </style>
 </head>
 <body>
@@ -329,6 +333,6 @@ details.mais{padding:12px 16px}details.mais .list{margin-top:12px}
 </div>
 <nav class="tabs" aria-label="Seções"><div class="wrap" id="tabs"></div></nav>
 <dialog id="dlg"></dialog>
-<script type="module" src="app.js?v=20261222021604"></script>
+<script type="module" src="app.js?v=20261222032011"></script>
 </body>
 </html>
