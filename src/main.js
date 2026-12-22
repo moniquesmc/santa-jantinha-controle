@@ -112,7 +112,7 @@ function movDoc(tipo,desc,ch,extra={}){return {tipo,t:Date.now(),dia:agora(),des
 
 /* ---- notinhas (vias da churrasqueira, da cozinha e do cliente) ---- */
 /* endereço e WhatsApp: valem os da aba Cardápio; enquanto estiverem vazios lá, usa estes */
-const NOTA={end:'Rua PB11 - Parque Brasília 2ª Etapa',whats:'62994868207',fe:['"Confirma sobre nós','a obra das nossas mãos."'],ref:'Salmo 90:17'};
+const NOTA={end:'Rua PB11 - Parque Brasília 2ª Etapa',whats:'62994868207',frase:'Feito com fé, servido com amor.'};
 const telBr=v=>{const n=String(v||'').replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,'');return n.length>=10?`(${n.slice(0,2)}) ${n.slice(2,-4)}-${n.slice(-4)}`:v};
 const autoPrint=()=>localStorage.getItem('sj-autoprint')==='1';
 const impDireta=()=>localStorage.getItem('sj-imp')==='1';/* este aparelho já ligou a impressora USB */
@@ -140,7 +140,7 @@ function viaCliente(p){const cli=cliP(p),k=S.cfg.card||{},o=[{logo:1}];
   (p.itens||[]).forEach(i=>{o.push({e:`${nf(i.q,2)}x ${nomeIt(i)}`,d:brl(num(i.q)*num(i.p))});if(i.obs)o.push({t:'  '+i.obs})});o.push({hr:1});
   if(p.desconto||p.taxaEntrega)o.push({e:'Subtotal',d:brl(p.subtotal)});if(p.desconto)o.push({e:'Desconto',d:'-'+brl(p.desconto)});if(p.taxaEntrega)o.push({e:'Taxa de entrega',d:brl(p.taxaEntrega)});
   if(efeitoP(p)==='brinde')o.push({t:'Cortesia',b:1});
-  o.push({e:'TOTAL',d:brl(p.total),b:1,h:2},{e:'Pagamento',d:cadNome('pagamentos',p.pagamento)||'-'},{hr:1},{t:'Obrigada pela preferência!',c:1,b:1},{t:'Não é documento fiscal',c:1},{hr:1},...NOTA.fe.map(t=>({t,c:1,b:1})),{t:NOTA.ref,c:1});return o}
+  o.push({e:'TOTAL',d:brl(p.total),b:1,h:2},{e:'Pagamento',d:cadNome('pagamentos',p.pagamento)||'-'},{hr:1},{t:'Obrigada pela preferência!',c:1},{t:NOTA.frase,c:1,b:1},{hr:1},{t:'Não é documento fiscal',c:1});return o}
 /* sem impressora USB ligada neste aparelho: usa a janela de impressão do navegador, uma via por página */
 function imprimeJanela(vias,tit){const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
   const li=l=>{if(l.logo)return `<img src="${LOGO_PNG}" alt="Santa Jantinha" style="display:block;width:42mm;margin:0 auto 4px">`;if(l.hr)return '<hr>';const st=`${l.c?'text-align:center;':''}${l.b?'font-weight:700;':''}font-size:${[14,14,19,30][Math.max(l.w||1,l.h||1)]}px`;return l.e!=null?`<div class="t" style="${st}"><span>${esc(l.e)}</span><span>${esc(l.d)}</span></div>`:`<div style="${st}">${esc(l.t)}</div>`};
