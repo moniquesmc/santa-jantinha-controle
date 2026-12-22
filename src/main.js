@@ -4,6 +4,7 @@ import {connectAuthEmulator,signInWithCredential,getAuth,GoogleAuthProvider,sign
 import {firebaseConfig,DONA_HASH} from './config.js';
 import {temSerial,portaImp,escolheImp,imprimeSerial,escpos} from './impressora.js';
 import {LOGO_PNG} from './logo-imp.js';
+import {preparaSom,somLiberado,somTocando,tocaBuzina,paraBuzina} from './buzina.js';
 
 /* ================= utilidades ================= */
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -395,12 +396,12 @@ function secEnc(){const nv=encNovos(),ult=(S.enc||[]).filter(e=>e.status!=='novo
   return `<h2>Pedidos online ${nv.length?`<span class="bdg">${nv.length} ${nv.length==1?'novo':'novos'}</span>`:''}</h2><p class="muted" style="margin-top:-4px">Pedidos feitos pelo cardápio digital. Aceite para virar venda e baixar o estoque.</p>
   ${nv.length?`<div class="list">${nv.map(cardEnc).join('')}</div>`:'<div class="empty">Nenhum pedido online esperando.</div>'}
   ${ult.length?`<details style="margin-top:10px"><summary class="muted">Últimos pedidos online já tratados</summary><div class="list" style="margin-top:8px">${ult.map(cardEnc).join('')}</div></details>`:''}`}
-function aceitaEnc(id){const e=(S.enc||[]).find(x=>x.id===id);if(!e)return;const tel=String(e.tel||'').replace(/\D/g,'');
+function aceitaEnc(id){const e=(S.enc||[]).find(x=>x.id===id);if(!e)return;bzTrat=id;buzina();setTimeout(()=>{if(!dlg.open){bzTrat='';buzina()}},1500);const tel=String(e.tel||'').replace(/\D/g,'');
   let cli=tel?lista(S.cad.clientes).find(c=>String(c.tel||'').replace(/\D/g,'')===tel):null;
   const abre=k=>openPedido({itens:e.itens,cli:k,ent:e.entrega,pg:e.pagamento,obs:[e.retirada&&e.retirada!=='agora'?'Retirada '+e.retirada:'',e.obs,e.end?'Endereço: '+e.end:'','Pedido online #'+(e.cod||'')].filter(Boolean).join(' · '),enc:e.id,ret:e.retirada&&e.retirada!=='agora'?e.retirada:''});
   if(cli||!e.nome){abre(cli?.id);return}
   const k=newId('clientes'),bt=batch();bSet(bt,'clientes/'+k,{id:k,nome:e.nome,tel:fmtTel(tel),obs:'Cadastrado por pedido online'});commit(bt,'Cliente cadastrado: '+e.nome);setTimeout(()=>abre(k),500)}
-let encVistos=null;function avisaEnc(){const ids=encNovos().map(e=>e.id);if(encVistos){const nv=ids.filter(x=>!encVistos.has(x));if(nv.length){toast(nv.length==1?'Chegou um pedido online!':`Chegaram ${nv.length} pedidos online!`);try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.2,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.6);o.start();o.stop(a.currentTime+.6)}catch(_){}}}encVistos=new Set(ids)}
+let encVistos=null;function avisaEnc(){const ids=encNovos().map(e=>e.id);if(encVistos){const nv=ids.filter(x=>!encVistos.has(x));if(nv.length){toast(nv.length==1?'Chegou um pedido online!':`Chegaram ${nv.length} pedidos online!`);}}encVistos=new Set(ids)}
 function badgeEnc(){const n=encNovos().length+delNovos().length;document.querySelectorAll('#tabs a[href="#vendas"],#menuTd,#dlg .reg[href="#vendas"]').forEach(a=>{let b=a.querySelector('.bdg');if(!n){b?.remove();return}if(!b){b=document.createElement('span');b.className='bdg';a.appendChild(b)}b.textContent=n})}
 
 /* ---- pedidos dos aplicativos (iFood e 99Food) ----
@@ -751,6 +752,7 @@ const SUBS={atualizar:['Atualizar o app','Carregar a versão mais nova','<path d
   hist:['Histórico da equipe','Quem lançou, alterou ou apagou','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
   apps:['iFood e 99Food','Pedidos dos aplicativos entram sozinhos aqui','<path d="M5 17a2 2 0 104 0 2 2 0 00-4 0zM15 17a2 2 0 104 0 2 2 0 00-4 0z"/><path d="M9 17h6M3 6h9v8M15 8h3l3 5v4h-2"/>'],
   impressora:['Impressora','Notinhas da churrasqueira, da cozinha e do cliente','<path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v7H6z"/>'],
+  buzina:['Buzina de pedidos','Som alto quando chega pedido do cardápio online','<path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/>'],
   zerar:['Zerar lançamentos de teste','Começar do zero mantendo produtos e cadastros','<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>']};
 const ZERAR=[['pedidos','Vendas'],['encomendas','Pedidos online'],['delivery','Pedidos do iFood e do 99Food'],['movs','Produção, perdas, contagens e compras no estoque'],['compras','Compras'],['contas','Contas a pagar e a receber'],['caixas','Fechamentos de caixa'],['lotes','Lotes e validades']];
 const ic=(d,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -770,6 +772,9 @@ const DUV=[
   ['O que é o fator de correção?','É a perda na limpeza do alimento (casca, osso, gordura). Use 1 quando não há perda. Se de 1,1 kg de carne sobra 1 kg limpo, o fator é 1,1. O app usa isso para calcular o custo certo.'],
   ['Pesei várias unidades com pesos diferentes. Como faço?','Na linha do insumo da ficha técnica, abra "Pesei várias unidades" e digite os pesos separados por vírgula, por exemplo: 173, 158, 186. O app calcula o peso médio e usa esse valor no custo.'],
   ['O que significa "estimativa"?','É uma marca para valores que ainda não são os reais. Marque a caixa "Valores estimados" quando estiver chutando um preço ou quantidade, e desmarque quando tiver o valor certo.']]],
+ ['Pedidos online',[
+  ['Como sei que chegou um pedido do cardápio?','A <a href="#ajustes/buzina">buzina</a> toca sem parar até alguém aceitar ou recusar, e aparece um aviso vermelho em cima da tela. O app precisa estar aberto. Depois de abrir, toque uma vez na tela para o navegador liberar o som.'],
+  ['Dá para calar a buzina sem aceitar o pedido?','Sim. Toque em "Silenciar" no aviso. Ela para só neste aparelho e toca de novo no próximo pedido. Para desligar de vez em um aparelho, use Configurações › Buzina de pedidos.']]],
  ['iFood e 99Food',[
   ['Como o pedido do iFood entra no app?','Aceite o pedido no Gestor de Pedidos do iFood, como sempre. Assim que ele é aceito, entra sozinho na Cozinha e em Vendas e baixa o estoque. É preciso ter o app aberto em pelo menos um aparelho.'],
   ['Marquei "Pronto" na cozinha. O iFood fica sabendo?','Sim. O app avisa o iFood quando a cozinha marca "Pronto". Se a entrega for feita por vocês, ele avisa também quando o pedido é marcado como "Entregue" (saiu da loja).'],
@@ -983,6 +988,7 @@ function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=
    hist:vHist,
    apps:vApps,
    impressora:vImpressora,
+   buzina:vBuzina,
    duvidas:vDuvidas,
    cardapio:vCardCfg,
    relatorios:()=>{setTimeout(()=>{location.hash='relatorios'},0);return ''},
@@ -1097,6 +1103,43 @@ dlg.addEventListener('cancel',e=>{if(e.target===dlg&&dlgSujo){e.preventDefault()
 dlg.addEventListener('close',e=>{if(e.target!==dlg||dlg.open)return;if(dlgSujo){dlg.showModal();pedeSair();return}dlg.innerHTML=''});
 dlgSair.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;dlgSair.close();if(b.id==='sairSim'){dlg.close();if(sairPara)location.hash=sairPara}});
 addEventListener('beforeunload',e=>{if(dlg.open&&dlgSujo){e.preventDefault();e.returnValue=''}});
+
+/* ---- buzina: toca sem parar enquanto houver pedido online esperando ----
+   Vale por aparelho. Para em todos quando alguém aceita ou recusa; "Silenciar" cala só este aparelho e só
+   os pedidos que já chegaram. Com o app aberto em duas janelas, uma só toca (trava do navegador).
+   Pedido do iFood e do 99Food fica de fora: quem toca é o Gestor de Pedidos. */
+const bzLigada=()=>localStorage.getItem('sj-buzina')!=='0';
+let bzTrat='',bzVez=null,bzMinha=false;const tituloApp=document.title;
+const bzBar=document.createElement('div');bzBar.id='buz';bzBar.setAttribute('role','alert');bzBar.hidden=true;
+function bzLarga(){paraBuzina();bzVez?.abort();bzVez=null;bzMinha=false}
+function bzPega(){if(bzVez)return;const ab=bzVez=new AbortController();
+  navigator.locks.request('sj-buzina',{signal:ab.signal},()=>new Promise(ok=>{if(ab.signal.aborted)return ok();ab.signal.addEventListener('abort',ok);bzMinha=true;buzina()})).catch(()=>{})}
+function buzina(){const on=S.on&&bzLigada();if(on)preparaSom(buzina);
+  const mudos=lsj('sj-bz-mudos',[]),esp=on&&S.nuvem.has('encomendas')?encNovos():[],soa=esp.filter(e=>!mudos.includes(e.id)),livre=somLiberado();
+  if(soa.length&&livre){bzPega();if(bzMinha){if(soa.some(e=>e.id!==bzTrat))tocaBuzina(true);else paraBuzina()}}else bzLarga();
+  document.title=esp.length?`(${esp.length}) Pedido esperando · ${tituloApp}`:tituloApp;
+  const vis=soa.filter(e=>e.id!==bzTrat),pai=dlg.open?dlg:document.body;
+  const h=vis.length?`<div><b>${vis.length===1?`Pedido online de ${esc(vis[0].nome||'cliente')}`:`${vis.length} pedidos online esperando`}</b><small>${livre?'A buzina para quando alguém aceitar ou recusar.':'O navegador bloqueou o som. Toque em qualquer lugar para liberar.'}</small></div><span class="row"><button type="button" class="btn s" data-bz="ver">Ver pedido</button><button type="button" class="btn s" data-bz="mudo">Silenciar</button></span>`
+    :on&&S.ready&&!livre?'<div><b>A buzina dos pedidos está sem som</b><small>Toque em qualquer lugar da tela para ligar.</small></div>':'';
+  if(bzBar.dataset.h!==h){bzBar.dataset.h=h;bzBar.innerHTML=h}bzBar.classList.toggle('ped',!!vis.length);bzBar.hidden=!h;
+  if(h&&bzBar.parentNode!==pai)pai.prepend(bzBar)}
+/* a janela aberta cobre a página: o aviso muda para dentro dela, e volta quando ela fecha */
+new MutationObserver(()=>{if(dlg.open?bzBar.parentNode!==dlg:bzBar.parentNode!==document.body)buzina()}).observe(dlg,{childList:true,attributes:true,attributeFilter:['open']});
+dlg.addEventListener('close',e=>{if(e.target===dlg&&!dlg.open){bzTrat='';buzina()}});
+bzBar.addEventListener('click',e=>{const b=e.target.closest('[data-bz]');if(!b)return;e.stopPropagation();
+  if(b.dataset.bz==='mudo'){localStorage.setItem('sj-bz-mudos',JSON.stringify([...lsj('sj-bz-mudos',[]),...encNovos().map(x=>x.id)].slice(-200)));buzina();toast('Buzina silenciada neste aparelho. O pedido continua esperando em Vendas.')}
+  else{if(dlg.open){pedeSair('#vendas');return}location.hash='vendas';setTimeout(()=>$('.card.enc.novo')?.scrollIntoView({block:'center'}),150)}});
+['pointerup','keydown'].forEach(n=>addEventListener(n,()=>{if(S.on&&bzLigada()&&!somLiberado())preparaSom(buzina)},true));
+addEventListener('storage',e=>{if(e.key==='sj-bz-mudos'||e.key==='sj-buzina')buzina()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)buzina()});
+document.addEventListener('change',e=>{if(e.target.id!=='bzOn')return;localStorage.setItem('sj-buzina',e.target.checked?'1':'0');buzina();toast(e.target.checked?'Buzina ligada neste aparelho.':'Buzina desligada neste aparelho.')});
+document.addEventListener('click',e=>{if(!e.target.closest('#bzTeste'))return;preparaSom(buzina);if(!somTocando())tocaBuzina(false)});
+function vBuzina(){return `<div class="panel"><label class="chk" style="margin-top:0"><input type="checkbox" id="bzOn" ${bzLigada()?'checked':''}> Tocar a buzina quando chegar pedido do cardápio online (neste aparelho)</label>
+  <p class="help">Ela toca sem parar até alguém da equipe aceitar ou recusar o pedido, em qualquer aparelho.</p>
+  <div class="row" style="margin-top:12px"><button type="button" class="btn p" id="bzTeste">Testar buzina</button></div></div>
+  <div class="panel"><h3>Para ela não falhar</h3><ul style="margin:8px 0 0;padding-left:20px;display:grid;gap:6px"><li>Deixe o app aberto. Pode ficar atrás de outras janelas, mas não fechado.</li><li>Depois de abrir o app, toque uma vez em qualquer lugar da tela. O navegador só libera o som assim.</li><li>Deixe o volume alto e não deixe o computador ou o celular dormir. No celular, a tela precisa ficar acesa no app.</li></ul>
+  <p class="help" style="margin-top:12px">Pedidos do iFood continuam tocando no Gestor de Pedidos do iFood, para não tocar duas vezes.</p></div>`}
+
 /* campos obrigatórios: asterisco e bloqueio do salvar */
 const marcaObrig=()=>dlg.querySelectorAll('[required]').forEach(el=>{const lb=el.closest('label');if(lb&&!lb.querySelector('.ast')){const tn=[...lb.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());const w=document.createElement('span');w.textContent=tn?tn.textContent:'';const sp=document.createElement('span');sp.className='ast';sp.textContent=' *';sp.setAttribute('aria-hidden','true');w.append(sp);if(tn)tn.replaceWith(w);else lb.prepend(w)}});
 new MutationObserver(marcaObrig).observe(dlg,{childList:true,subtree:true});
@@ -1592,7 +1635,7 @@ document.addEventListener('click',async e=>{
 /* ================= login e dados ================= */
 let unsubs=[];
 function sair(){unsubs.forEach(u=>u());unsubs=[];signOut(auth)}
-function telaLogin(msg){S.on=false;$('#tabs').style.display='none';$('#atu').style.display='none';$('#v').innerHTML=`<div class="wrap"><img class="loginlogo" src="logo.webp" alt="Santa Jantinha"></div>`+hero('Controle de cozinha','Entre com a sua conta Google para usar.')+`<div class="wrap"><div class="row" style="margin-top:16px"><button class="btn p" id="login">Entrar com Google</button></div>${msg?`<p class="note">${msg}</p>`:''}</div>`;
+function telaLogin(msg){S.on=false;buzina();$('#tabs').style.display='none';$('#atu').style.display='none';$('#v').innerHTML=`<div class="wrap"><img class="loginlogo" src="logo.webp" alt="Santa Jantinha"></div>`+hero('Controle de cozinha','Entre com a sua conta Google para usar.')+`<div class="wrap"><div class="row" style="margin-top:16px"><button class="btn p" id="login">Entrar com Google</button></div>${msg?`<p class="note">${msg}</p>`:''}</div>`;
   $('#login').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){if(e.code==='auth/popup-blocked')toast('O navegador bloqueou a janela de login. Permita janelas pop-up para este site e tente de novo.');else if(e.code==='auth/operation-not-supported-in-this-environment')signInWithRedirect(auth,new GoogleAuthProvider());else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast('Não foi possível entrar. Tente de novo.')}};$('#sync').textContent='Desconectada'}
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let timer,rt=0;
@@ -1608,7 +1651,7 @@ onAuthStateChanged(auth,async u=>{
   const fail=e=>{if(e&&e.code==='permission-denied')negado();else $('#sync').textContent='Sem conexão'};
   let pend=new Set(['produtos','receitas']),iniciado=false;
   const done=(k,s)=>{pend.delete(k);if(!pend.size&&!S.ready){S.ready=true}if(!s.metadata.fromCache){S.nuvem.add(k);clearTimeout(timer);$('#sync').textContent=s.metadata.hasPendingWrites?'Salvando…':'Salvo na nuvem'}};
-  const sub=(q,fn,k)=>unsubs.push(onSnapshot(q,{includeMetadataChanges:true},s=>{fn(s);done(k,s);rerender();agendaCard();agendaDel()},e=>{if(k==='extrato'){S.ext=[];return}if(k==='delivery'){S.del=[];return}fail(e)}));
+  const sub=(q,fn,k)=>unsubs.push(onSnapshot(q,{includeMetadataChanges:true},s=>{fn(s);done(k,s);if(k==='encomendas'||k==='produtos')buzina();rerender();agendaCard();agendaDel()},e=>{if(k==='extrato'){S.ext=[];return}if(k==='delivery'){S.del=[];return}fail(e)}));
   const toMap=s=>{const o={};s.docs.forEach(d=>o[d.id]={...d.data(),id:d.id});return o};
   const inicia=()=>{iniciado=true;renderTabs();route();
     sub(collection(fs,'produtos'),s=>S.prod=toMap(s),'produtos');
