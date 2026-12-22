@@ -183,13 +183,13 @@ function vImpressora(){const lig=impDireta();return `<div class="panel">
   <p class="help">Saem três notinhas: a da churrasqueira (só os espetos), a da cozinha (pedido inteiro) e a do cliente. Pedido sem espeto não gera a da churrasqueira. Vale para pedidos lançados em qualquer aparelho, inclusive os do iFood, com o app aberto aqui. Ligue em um computador só, para não sair repetido.</p></div>`}
 
 /* ---- folha de medidas para colar na cozinha ---- */
-/* jantinhas: medidas ditadas pela Monique em 22/12/2026. Porções e espetos: o peso que está no cadastro do produto (tamanho da porção ou nome) */
+/* jantinhas: medidas ditadas pela Monique em 22/12/2026. Porções: o peso que está no cadastro do produto (tamanho da porção ou nome). Espetos ficam de fora, a pedido dela: a folha é só do que sai da cozinha */
 const MEDIDAS=[['Jantinha pequena',[['Arroz',150],['Feijão',100],['Mandioca',60],['Vinagrete',50],['Farofa',50]]],['Jantinha grande',[['Arroz',250],['Feijão',150],['Mandioca',80],['Vinagrete',50],['Farofa',50]]]];
 const RE_PESO=/(\d+(?:[.,]\d+)?)\s*(kg|grs?|g|ml)(?![a-zà-ú])\.?/i;
 const pesoTxt=v=>{const s=String(v??'').trim(),m=s.match(RE_PESO);return m?`${m[1]} ${/^g/i.test(m[2])?'g':m[2].toLowerCase()}`:/^\d+([.,]\d+)?$/.test(s)?s+' g':''};
-function medidasCat(re){return lista(S.prod).filter(p=>p.tipo!=='insumo'&&num(p.venda)>0&&p.cardapio!==false&&re.test(p.cat||'')).map(p=>({nome:p.nome.replace(RE_PESO,'').replace(/^espetinho de /i,'').trim(),peso:pesoTxt(S.rec[p.id]?.porcao)||pesoTxt(p.nome)}))}
-function folhaMedidas(){const por=medidasCat(/^por[cç]/i),esp=medidasCat(/^espet/i),g=[...MEDIDAS.map(([n,it])=>({n,it:it.map(([nome,q])=>({nome,peso:q+' g'})),tot:it.reduce((a,x)=>a+x[1],0)})),{n:'Porções',it:por.filter(x=>x.peso)},{n:'Espetos',it:esp.filter(x=>x.peso)}].filter(x=>x.it.length);
-  return {g,falta:[...por,...esp].filter(x=>!x.peso).map(x=>x.nome)}}
+function medidasCat(re){return lista(S.prod).filter(p=>p.tipo!=='insumo'&&num(p.venda)>0&&p.cardapio!==false&&re.test(p.cat||'')).map(p=>({nome:p.nome.replace(RE_PESO,'').trim(),peso:pesoTxt(S.rec[p.id]?.porcao)||pesoTxt(p.nome)}))}
+function folhaMedidas(){const por=medidasCat(/^por[cç]/i),g=[...MEDIDAS.map(([n,it])=>({n,it:it.map(([nome,q])=>({nome,peso:q+' g'})),tot:it.reduce((a,x)=>a+x[1],0)})),{n:'Porções',it:por.filter(x=>x.peso)}].filter(x=>x.it.length);
+  return {g,falta:por.filter(x=>!x.peso).map(x=>x.nome)}}
 function viaMedidas(){const o=[{t:'MEDIDAS DA COZINHA',c:1,b:1,w:2,h:2}];
   folhaMedidas().g.forEach(x=>{o.push({hr:1},{t:x.n.toUpperCase(),c:1,b:1,w:2,h:2},{t:' '});x.it.forEach(i=>o.push({e:i.nome,d:i.peso,b:1,w:2,h:2}));if(x.tot)o.push({t:' '},{e:'Total sem o espeto',d:x.tot+' g',h:2})});
   o.push({hr:1},{t:'Impresso em '+brDia(hoje()),c:1});return o}
@@ -817,7 +817,7 @@ const DUV=[
   ['Como faço cada pessoa abrir numa tela diferente?','Em Configurações › Equipe, escolha "Abre em" para cada pessoa (ex.: churrasqueira → Cozinha; caixa → Balcão). Em Configurações › Aparência dá para escolher a tela inicial só deste aparelho.'],
   ['Como uso a tela de Balcão?','Na aba <a href="#balcao">Balcão</a>, toque nos produtos (os mais vendidos aparecem primeiro), ajuste a quantidade com + e −, escolha o tipo de venda e a forma de pagamento e toque em "Finalizar pedido". O pedido é salvo na hora, baixa o estoque e vai para a Cozinha.'],
   ['Como imprimo as notinhas?','Ligue a impressora em Configurações › <a href="#ajustes/impressora">Impressora</a> (só uma vez por computador). Depois, abra um pedido e toque em "Imprimir todas as vias": sai uma para a churrasqueira, só com os espetos, uma para a cozinha, com o pedido inteiro, e uma para o cliente, com os valores. Na aba Cozinha, o botão "Imprimir" tira só a da cozinha.'],
-  ['Como imprimo as medidas para colar na cozinha?','Em Configurações › <a href="#ajustes/medidas">Medidas da cozinha</a>, toque em "Imprimir medidas". Sai uma folha com o peso de cada alimento das jantinhas, das porções e dos espetos que têm peso no cadastro.'],
+  ['Como imprimo as medidas para colar na cozinha?','Em Configurações › <a href="#ajustes/medidas">Medidas da cozinha</a>, toque em "Imprimir medidas". Sai uma folha com o peso de cada alimento das jantinhas e das porções.'],
   ['Dá para imprimir sozinho?','Sim. No computador da impressora, ligue "Imprimir cada pedido novo" em Configurações › <a href="#ajustes/impressora">Impressora</a>. Vale para pedidos lançados em qualquer aparelho, com o app aberto ali. Se faltar papel ou a impressora estiver desligada, a aba Cozinha avisa e deixa imprimir de novo.'],
   ['E se a internet cair?','Pode continuar usando. Aparece uma faixa avisando que está sem internet; tudo o que você lançar fica guardado no aparelho e sobe sozinho quando a internet voltar. Só não feche o navegador antes de voltar a internet.'],
   ['Onde vejo o que cada pessoa fez?','Em Configurações › Histórico da equipe (para quem tem acesso Total). Mostra quem lançou, alterou ou apagou cada coisa, com data e hora. Dá para filtrar por pessoa.'],
