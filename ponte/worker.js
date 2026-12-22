@@ -5,7 +5,8 @@
 //   IFOOD_CLIENT_ID, IFOOD_CLIENT_SECRET   códigos do aplicativo no portal do iFood
 //   FIREBASE_CONTA                         conteúdo inteiro do arquivo .json da conta de serviço
 // Gatilho (Settings > Trigger events > Cron): * * * * *  busca os pedidos a cada 30 segundos, mesmo com o app fechado.
-// Variável opcional (texto):
+// Variáveis opcionais (texto):
+//   INICIO = data e hora da ligação, ex. 2026-12-22T20:00:00-03:00: pedidos feitos antes dela não entram (já foram lançados à mão)
 //   PRESENCA = "sim"  a ponte mantém a loja online no iFood (padrão: quem mantém é o Gestor de Pedidos)
 
 const IFOOD = 'https://merchant-api.ifood.com.br';
@@ -150,6 +151,7 @@ async function trataEvento(env, e) {
     if (!at || patch) {
       const r = await ifood(env, 'GET', '/order/v1.0/orders/' + e.orderId);
       if (!r.ok) { if (r.status === 404 && Date.now() - ms(e.createdAt) > 20 * 60e3) return; throw new Erro(503, 'Pedido ainda não disponível no iFood (' + r.status + ').'); }
+      if (!at && ms(r.j.createdAt) < ms(env.INICIO)) return;
       base = { ...(base || { id: 'ifood_' + e.orderId, canal: 'ifood', orderId: e.orderId }), ...traduz(r.j) };
       if (patch) { base.alterado = true; base.patches = [...(at?.d.patches || []), e.id].slice(-10); }
     }
