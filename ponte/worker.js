@@ -79,7 +79,10 @@ async function tokenIfood(env, novo) {
   if (!novo) { const g = await ler(env, 'ponte/ifood'); if (g && g.d.exp > Date.now() + 60e3 && g.d.exp <= Date.now() + MAX_TOKEN && g.d.cli === env.IFOOD_CLIENT_ID) { iTok = { v: g.d.token, exp: g.d.exp }; return iTok.v; } }
   if (!env.IFOOD_CLIENT_ID || !env.IFOOD_CLIENT_SECRET) throw new Erro(503, 'Faltam os códigos do iFood na Cloudflare.');
   const r = await fetch((env.IFOOD_URL || IFOOD) + '/authentication/v1.0/oauth/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grantType: 'client_credentials', clientId: env.IFOOD_CLIENT_ID, clientSecret: env.IFOOD_CLIENT_SECRET }) });
-  if (!r.ok) throw new Erro(502, 'O iFood não aceitou os códigos do aplicativo (' + r.status + ').');
+  if (!r.ok) {
+    const e = await r.json().catch(() => null), m = String(e?.error?.message || e?.message || '').slice(0, 150);
+    throw new Erro(502, 'O iFood não aceitou os códigos do aplicativo (' + r.status + (m ? ': ' + m : '') + ').');
+  }
   const j = await r.json();
   iTok = { v: j.accessToken, exp: Date.now() + Math.min(n(j.expiresIn) * 1000, MAX_TOKEN) };
   await gravar(env, 'ponte/ifood', { token: iTok.v, exp: iTok.exp, cli: env.IFOOD_CLIENT_ID });
