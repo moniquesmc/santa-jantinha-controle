@@ -17,15 +17,16 @@ export function quebra(s,larg){const out=[];let l='';for(let w of limpa(s).split
   if(l||!out.length)out.push(l);return out}
 
 /* Linhas da notinha: {t:texto, c:centro, b:negrito, w:largura 1-3, h:altura 1-3} | {e:esquerda, d:direita, b, h} | {hr:1} | {logo:1} */
-export function escpos(vias){const o=[0x1D,0xF9,0x20,1, 0x1B,0x40, 0x1B,0x74,2];
+/* Cada via sai solta: no modo ESC/POS a MP-4200 só faz corte parcial (fica presa por uma pontinha), então o corte
+   total é pedido no modo ESC/Bema (GS F9 20 0 + ESC i). Os dois modos são temporários, não gravam na impressora. */
+export function escpos(vias){const o=[];
   const linha=(t,{c,b,w=1,h=1}={})=>{o.push(0x1B,0x61,c?1:0,0x1B,0x45,b?1:0,0x1D,0x21,((w-1)<<4)|(h-1),...cp850(t),10)};
-  for(const v of vias){for(const l of v){
+  for(const v of vias){o.push(0x1D,0xF9,0x20,1,0x1B,0x40,0x1B,0x74,2);for(const l of v){
       if(l.logo){o.push(0x1B,0x61,1,0x1D,0x2A,LOGO_X,LOGO_Y);for(const c of atob(LOGO_BITS))o.push(c.charCodeAt(0));o.push(0x1D,0x2F,0)}
       else if(l.hr)linha('-'.repeat(COLS));
       else if(l.e!=null){const d=limpa(l.d),ls=quebra(l.e,COLS-d.length-1),u=ls.pop();ls.forEach(x=>linha(x,l));linha(u.padEnd(COLS-d.length)+d,l)}
       else quebra(l.t,Math.floor(COLS/(l.w||1))).forEach(x=>linha(x,l))}
-    o.push(0x1D,0x21,0,0x1B,0x45,0,0x1B,0x64,5,0x1B,0x6D)}
-  o.push(0x1D,0xF9,0x1F,0x31);
+    o.push(0x1D,0x21,0,0x1B,0x45,0,0x1B,0x64,5,0x1D,0xF9,0x20,0,0x1B,0x69)}
   return new Uint8Array(o)}
 
 /* ---- conversa com a impressora ---- */
