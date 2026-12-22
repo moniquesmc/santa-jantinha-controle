@@ -2,6 +2,8 @@ import {initializeApp} from 'firebase/app';
 import {connectFirestoreEmulator,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,query,orderBy,limit,writeBatch,increment,getDocs,where,runTransaction} from 'firebase/firestore';
 import {connectAuthEmulator,signInWithCredential,getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseConfig,DONA_HASH} from './config.js';
+import {temSerial,portaImp,escolheImp,imprimeSerial,escpos} from './impressora.js';
+import {LOGO_PNG} from './logo-imp.js';
 
 /* ================= utilidades ================= */
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -108,16 +110,59 @@ function resumoDia(dia){const ps=vendasDia(dia);const tot=ps.reduce((a,p)=>a+num
 const cxF=d=>S.caixas[d]?.t?S.caixas[d]:null;
 function movDoc(tipo,desc,ch,extra={}){return {tipo,t:Date.now(),dia:agora(),desc,ch,por:S.email,porNome:S.nome||S.email,...extra}}
 
-/* ---- comanda (impressora térmica pelo navegador) ---- */
+/* ---- notinhas (via da cozinha e via do cliente) ---- */
 const autoPrint=()=>localStorage.getItem('sj-autoprint')==='1';
-function imprimeComanda(p){if(!p)return;const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
-  const cli=cliP(p),tb=S.cad.tabelas?.[p.tabela]?.nome;
-  const html=`<!doctype html><html><head><meta charset="utf-8"><title>Comanda ${esc(p.num)}</title><style>@page{size:80mm auto;margin:3mm}body{font:14px/1.35 Arial,sans-serif;width:72mm;margin:0;color:#000}h1{font-size:15px;text-align:center;margin:0 0 2px}.n{font-size:30px;font-weight:800;text-align:center;margin:2px 0}.c{text-align:center}hr{border:0;border-top:1px dashed #000;margin:6px 0}.it{font-size:17px;font-weight:700;margin:3px 0}.o{border:1px solid #000;padding:4px;font-weight:700;margin-top:4px}.t{display:flex;justify-content:space-between}</style></head><body>
-  <h1>SANTA JANTINHA</h1><div class="c">Comanda de cozinha</div><div class="n">#${esc(p.num)}</div><div class="c">${brDia(p.data)} · ${esc(p.hora||'')}</div><hr>
-  ${cli?`<div><b>Cliente:</b> ${esc(cli)}</div>`:''}${p.canal?`<div class="n">${esc(CANAL[p.canal]||p.canal)} ${esc(p.canalNum||'')}</div>`:tb?`<div><b>Canal:</b> ${esc(tb)}</div>`:''}${p.codColeta?`<div><b>Código de coleta:</b> ${esc(p.codColeta)}</div>`:''}${p.retirada?`<div><b>Retirar:</b> ${esc(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'hoje às '+p.retirada)}</div>`:''}<div><b>Entrega:</b> ${esc(cadNome('entregas',p.entrega)||'—')}</div><hr>
-  ${(p.itens||[]).map(i=>`<div class="it">${nf(i.q,0)}x ${esc(P(i.r)?.nome||i.nome||'?')}</div>${i.obs?`<div class="o">${esc(i.obs)}</div>`:''}`).join('')}${p.obs?`<div class="o">OBS: ${esc(p.obs)}</div>`:''}<hr>
-  <div class="t"><span>Total</span><b>${brl(p.total)}</b></div><div class="t"><span>Pagamento</span><span>${esc(cadNome('pagamentos',p.pagamento)||'—')}</span></div></body></html>`;
+const impDireta=()=>localStorage.getItem('sj-imp')==='1';/* este aparelho já ligou a impressora USB */
+const retTxt=p=>p.retirada?(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'hoje às '+p.retirada):'';
+const nomeIt=i=>P(i.r)?.nome||i.nome||'?';
+function viaCozinha(p){const cli=cliP(p),tb=S.cad.tabelas?.[p.tabela]?.nome,o=[{t:'COZINHA',c:1,b:1},{t:'#'+p.num,c:1,b:1,w:3,h:3}];
+  if(p.canal)o.push({t:`${CANAL[p.canal]||p.canal} ${p.canalNum||''}`,c:1,b:1,w:2,h:2});
+  if(p.teste)o.push({t:'PEDIDO DE TESTE',c:1,b:1});
+  o.push({t:`${brDia(p.data)} · ${p.hora||''}`,c:1},{hr:1});
+  if(cli)o.push({t:'Cliente: '+cli,b:1});if(!p.canal&&tb)o.push({t:'Canal: '+tb});if(p.codColeta)o.push({t:'Código de coleta: '+p.codColeta,b:1});
+  if(p.retirada)o.push({t:'Retirar: '+retTxt(p),b:1,h:2});
+  o.push({t:'Entrega: '+(cadNome('entregas',p.entrega)||'-')},{hr:1});
+  (p.itens||[]).forEach(i=>{o.push({t:`${nf(i.q,2)}x ${nomeIt(i)}`,b:1,h:2});if(i.obs)o.push({t:'>> '+i.obs,b:1})});
+  if(p.obs)o.push({hr:1},{t:'OBS: '+p.obs,b:1,h:2});return o}
+function viaCliente(p){const cli=cliP(p),k=S.cfg.card||{},o=[{logo:1}];
+  if(k.end)o.push({t:k.end,c:1});if(k.whats)o.push({t:'WhatsApp: '+k.whats,c:1});
+  o.push({hr:1},{t:'Pedido #'+p.num,c:1,b:1,w:2,h:2});if(p.canal)o.push({t:`${CANAL[p.canal]||p.canal} ${p.canalNum||''}`,c:1,b:1});
+  o.push({t:`${brDia(p.data)} · ${p.hora||''}`,c:1});if(cli)o.push({t:'Cliente: '+cli});if(p.retirada)o.push({t:'Retirar: '+retTxt(p),b:1});o.push({hr:1});
+  (p.itens||[]).forEach(i=>{o.push({e:`${nf(i.q,2)}x ${nomeIt(i)}`,d:brl(num(i.q)*num(i.p))});if(i.obs)o.push({t:'  '+i.obs})});o.push({hr:1});
+  if(p.desconto||p.taxaEntrega)o.push({e:'Subtotal',d:brl(p.subtotal)});if(p.desconto)o.push({e:'Desconto',d:'-'+brl(p.desconto)});if(p.taxaEntrega)o.push({e:'Taxa de entrega',d:brl(p.taxaEntrega)});
+  if(efeitoP(p)==='brinde')o.push({t:'Cortesia',b:1});
+  o.push({e:'TOTAL',d:brl(p.total),b:1,h:2},{e:'Pagamento',d:cadNome('pagamentos',p.pagamento)||'-'},{hr:1},{t:'Obrigada pela preferência!',c:1,b:1},{t:'Comprovante simples, sem valor fiscal',c:1});return o}
+/* sem impressora USB ligada neste aparelho: usa a janela de impressão do navegador, uma via por página */
+function imprimeJanela(vias,tit){const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
+  const li=l=>{if(l.logo)return `<img src="${LOGO_PNG}" alt="Santa Jantinha" style="display:block;width:42mm;margin:0 auto 4px">`;if(l.hr)return '<hr>';const st=`${l.c?'text-align:center;':''}${l.b?'font-weight:700;':''}font-size:${[14,14,19,30][Math.max(l.w||1,l.h||1)]}px`;return l.e!=null?`<div class="t" style="${st}"><span>${esc(l.e)}</span><span>${esc(l.d)}</span></div>`:`<div style="${st}">${esc(l.t)}</div>`};
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(tit)}</title><style>@page{size:80mm auto;margin:3mm}body{font:14px/1.35 Arial,sans-serif;width:72mm;margin:0;color:#000}hr{border:0;border-top:1px dashed #000;margin:6px 0}.t{display:flex;justify-content:space-between;gap:8px}.t span:last-child{white-space:nowrap}section+section{break-before:page}</style></head><body>${vias.map(v=>`<section>${v.map(li).join('')}</section>`).join('')}</body></html>`;
   fr.contentDocument.open();fr.contentDocument.write(html);fr.contentDocument.close();setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){}setTimeout(()=>fr.remove(),60000)},300)}
+/* qual: 'coz', 'cli' ou nada (as duas). Falha fica à vista até imprimir de novo. */
+const impFalha=new Map();
+async function imprimeVias(p,qual){if(!p)return false;const vias=[...(qual==='cli'?[]:[viaCozinha(p)]),...(qual==='coz'?[]:[viaCliente(p)])];
+  if(!impDireta()){imprimeJanela(vias,'Pedido '+p.num);return true}
+  try{await imprimeSerial(escpos(vias));if(impFalha.delete(p.id))rerender();return true}
+  catch(e){console.warn('impressora',e);impFalha.set(p.id,{num:p.num,msg:e.message,qual});toast(`Pedido ${p.num} não imprimiu. ${e.message}`);rerender();return false}}
+const avisoImp=()=>impFalha.size?`<div class="note" style="margin-top:12px"><b class="bad">Não imprimiu:</b> ${[...impFalha].map(([id,f])=>`pedido ${esc(f.num)} (${esc(f.msg)}) <button class="btn s" data-reimp="${esc(id)}">Imprimir de novo</button>`).join(' ')}</div>`:'';
+/* imprimir sozinho: vale para todo pedido novo, lançado em qualquer aparelho. Só pega pedidos das últimas 2 horas,
+   feitos depois que a opção foi ligada, e lembra os que já saíram para nunca repetir. */
+const lsj=(k,v)=>{try{return JSON.parse(localStorage.getItem(k))??v}catch(_){return v}};
+let autoT=0;function agendaAuto(){if(!autoPrint())return;clearTimeout(autoT);autoT=setTimeout(autoImprime,700)}
+async function autoImprime(){if(!autoPrint())return;if(!S.ready||!['clientes','entregas','pagamentos'].every(c=>S.cad[c])){agendaAuto();return}
+  const novos=await navigator.locks.request('sj-auto',async()=>{let desde=+localStorage.getItem('sj-imp-desde');if(!desde){desde=Date.now();localStorage.setItem('sj-imp-desde',desde)}
+    const ja=lsj('sj-impressos',[]),lim=Math.max(desde,Date.now()-72e5);
+    const n=S.pedidos.filter(p=>num(p.t)>lim&&!ja.includes(p.id)&&p.status!=='cancelado'&&!delCanc(p)&&efeitoP(p)!=='devolucao').sort((a,b)=>a.t-b.t);
+    if(n.length)localStorage.setItem('sj-impressos',JSON.stringify([...ja,...n.map(p=>p.id)].slice(-500)));return n});
+  for(const p of novos)await imprimeVias(p)}
+function ligaAuto(on){localStorage.setItem('sj-autoprint',on?'1':'0');if(on)localStorage.setItem('sj-imp-desde',Date.now());toast(on?'Este aparelho vai imprimir sozinho cada pedido novo.':'Impressão automática desligada neste aparelho.')}
+let impOk=null;async function checaImp(){const ok=!!(await portaImp().catch(()=>null));if(ok!==impOk){impOk=ok;if(view==='ajustes')rerender()}}
+if(temSerial()){navigator.serial.addEventListener('connect',checaImp);navigator.serial.addEventListener('disconnect',checaImp);checaImp()}
+function vImpressora(){const lig=impDireta();return `<div class="panel">
+  ${!temSerial()?'<p style="margin-top:0">Para imprimir direto, abra o app no <b>Chrome</b> ou no <b>Edge</b> do computador em que a impressora está ligada. Neste aparelho, o botão Imprimir abre a janela de impressão comum.</p>':`<div class="st"><span class="ti">${ic(SUBS.impressora[2],22)}</span><div><b>${!lig?'Nenhuma impressora ligada ao app neste computador':impOk?'Impressora ligada ao app':'A impressora está desligada ou fora do cabo USB'}</b><small>${!lig?'Ligue a impressora no cabo USB e na tomada, depois toque em "Conectar impressora".':impOk?'As notinhas saem direto, sem abrir janela.':'Ligue a impressora e confira o cabo. O app reconhece sozinho.'}</small></div></div>
+  <div class="row" style="margin-top:16px"><button class="btn ${lig?'':'p'}" id="impCon">${lig?'Trocar de impressora':'Conectar impressora'}</button>${lig?'<button class="btn p" id="impTeste">Imprimir teste</button><button class="btn x" id="impSai">Desconectar</button>':''}</div>
+  <p class="help" style="margin-top:12px">Na janela que abrir, escolha <b>MP-4200 TH Miniprinter</b> e toque em Conectar. É só uma vez por computador.</p>`}</div>
+  ${avisoImp()}<div class="panel"><h3>Imprimir sozinho</h3><label class="chk"><input type="checkbox" id="autoPr" ${autoPrint()?'checked':''}> Imprimir cada pedido novo sem precisar tocar em nada (neste aparelho)</label>
+  <p class="help">Saem duas notinhas: a da cozinha e a do cliente. Vale para pedidos lançados em qualquer aparelho, inclusive os do iFood, com o app aberto aqui. Ligue em um computador só, para não sair repetido.</p></div>`}
 
 /* ---- busca geral (com histórico e período) ---- */
 const BS={per:'rec',de:'',ate:'',tipo:'',cache:{}};
@@ -214,12 +259,12 @@ function vCozinha(){if(kdsEst&&!S.cad.estacoes?.[kdsEst])kdsEst='';const est=kds
     return `<div class="kc ${cls}"><div class="kh"><b>#${esc(p.num)}</b><span>${esc(p.hora||'')}${st!=='pronto'?` · <i>${m<60?m+' min':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}</i>`:''}</span></div>
     <div class="kn">${tagCanal(p)}${esc(cliP(p)||'Balcão')}${p.data!==hoje()?` <span class="tag">${brDia(p.data)}</span>`:''}${p.retirada?` <span class="tag warn">Retirar ${esc(p.retirada.includes(' ')?p.retirada.replace(' ',' às '):'às '+p.retirada)}</span>`:''}${efeitoP(p)==='brinde'?' <span class="tag">Brinde</span>':''}${p.tabela&&S.cad.tabelas?.[p.tabela]?` <span class="tag">${esc(S.cad.tabelas[p.tabela].nome)}</span>`:''}</div>
     ${parteTag(p)?`<div class="kn">${parteTag(p)}</div>`:''}<ul>${itensTxt(p)}</ul>${p.obs?`<p class="ko">${esc(p.obs)}</p>`:''}
-    <div class="row"><button class="btn s" data-cmd="${esc(p.id)}" title="Imprimir comanda">Imprimir</button>${i>0?`<button class="btn s" data-prep="${esc(p.id)}" data-to="${PREP[i-1][0]}">Voltar</button>`:''}${st==='novo'?`<button class="btn p" data-prep="${esc(p.id)}" data-to="preparo">Começar preparo</button>`:st==='preparo'?`<button class="btn p" data-prep="${esc(p.id)}" data-to="pronto">Pronto</button>`:`<button class="btn ok" data-prep="${esc(p.id)}" data-to="entregue">Entregue</button>`}</div></div>`};
+    <div class="row"><button class="btn s" data-cmd="${esc(p.id)}" title="Imprimir a via da cozinha">Imprimir</button>${i>0?`<button class="btn s" data-prep="${esc(p.id)}" data-to="${PREP[i-1][0]}">Voltar</button>`:''}${st==='novo'?`<button class="btn p" data-prep="${esc(p.id)}" data-to="preparo">Começar preparo</button>`:st==='preparo'?`<button class="btn p" data-prep="${esc(p.id)}" data-to="pronto">Pronto</button>`:`<button class="btn ok" data-prep="${esc(p.id)}" data-to="entregue">Entregue</button>`}</div></div>`};
   const ent=ps.filter(p=>prepDe(p)==='entregue'&&p.data===hoje()).sort((a,b)=>(b.prepT||0)-(a.prepT||0));
   const espera=(S.enc||[]).filter(e=>e.status==='novo').length;
-  return hero('Cozinha','Monitor de preparo: cada pedido salvo aparece aqui. Avance o pedido até "Entregue".',`<label class="chk" style="margin:0"><input type="checkbox" id="autoPr" ${autoPrint()?'checked':''}> Imprimir comanda ao salvar pedido (neste aparelho)</label><button class="btn" id="kdsFull">Tela cheia</button>`)+`<div class="wrap kds">
+  return hero('Cozinha','Monitor de preparo: cada pedido salvo aparece aqui. Avance o pedido até "Entregue".',`<label class="chk" style="margin:0"><input type="checkbox" id="autoPr" ${autoPrint()?'checked':''}> Imprimir sozinho cada pedido novo (neste aparelho)</label><button class="btn" id="kdsFull">Tela cheia</button>`)+`<div class="wrap kds">
   ${espera?`<div class="note" style="margin-top:12px"><b>${espera} ${espera==1?'pedido online esperando':'pedidos online esperando'} aceite</b> em <a href="#vendas">Vendas</a>. Depois de aceito, ele aparece aqui.</div>`:''}
-  ${avisoCozDel()}
+  ${avisoImp()}${avisoCozDel()}
   ${chipsEst()}
   <div class="kcols">${PREP.map(([k,n])=>{const l=ps.filter(p=>prepDe(p)===k).sort((a,b)=>(a.t||0)-(b.t||0));return `<section><h2>${n} <span class="bdg ${l.length?'':'z'}">${l.length}</span></h2>${l.map(card).join('')||'<p class="muted">Nenhum pedido.</p>'}</section>`}).join('')}</div>
   <h2 style="margin-top:22px"><button class="btn s" id="kdsEnt">${kdsVer?'Esconder':'Ver'} entregues hoje (${ent.length})</button></h2>
@@ -261,7 +306,7 @@ function render(){
 const HOW={
  inicio:['Veja as vendas do dia e os alertas (contas, estoque baixo, validade, pedidos atrasados).','Toque num número para ir direto à tela dele.','Use "Novo pedido" ou "Produzir" para lançar sem sair daqui.'],
  balcao:['Toque nos produtos para adicionar (cada toque soma 1). Use − e + no pedido para corrigir.','Escolha o tipo de venda e a forma de pagamento.','Se quiser, escolha o cliente e escreva a observação (ex.: sem cebola).','Toque em "Finalizar pedido". Ele vai para a Cozinha e baixa o estoque.'],
- vendas:['"+ Novo pedido" para lançar com cliente, entrega, desconto ou data diferente.','Pedidos online chegam no topo com bip: confira e toque em "Aceitar".','Toque num pedido para ver, imprimir a comanda, copiar para o WhatsApp ou cancelar.'],
+ vendas:['"+ Novo pedido" para lançar com cliente, entrega, desconto ou data diferente.','Pedidos online chegam no topo com bip: confira e toque em "Aceitar".','Toque num pedido para ver, imprimir as notinhas, copiar para o WhatsApp ou cancelar.'],
  cozinha:['No topo, escolha de qual estação é esta tela (Churrasqueira ou Cozinha). O aparelho lembra.','Churrasqueira: "Começar" e, ao terminar, "Pronto: passar para Cozinha".','Cozinha: monta o pedido, marca "Pronto" e, quando o cliente levar, "Entregue".','"Tela cheia" para deixar num monitor ou tablet.'],
  caixa:['Ao abrir: informe o troco da gaveta e siga o passo a passo da abertura.','Ao fechar: entregue os pedidos, toque em "Fechar caixa" e confira cada forma de pagamento. O app mostra quanto vai para cada conta.','Se sobrar ou faltar dinheiro, escreva o motivo na observação.'],
  produtos:['Comece pelo quadro "Conferir cadastros": ele mostra o que falta em cada produto.','Insumo = o que você compra; Produto acabado = o que você produz; Kit = combinação (ex.: jantinha).','Na ficha técnica, coloque o rendimento e os ingredientes: o custo é calculado sozinho.','"Preços por canal" mostra todos os produtos com o preço de retirada, do iFood e do 99Food lado a lado.'],
@@ -376,7 +421,7 @@ async function umaVez(k,fn){if(delOcup.has(k))return;delOcup.add(k);try{await fn
 const entraDel=d=>umaVez('e'+d.id,async()=>{const x=pedidoDel(d);
   const ok=await runTransaction(fs,async tx=>{const s=await tx.get(ref('delivery/'+d.id));if(!s.exists()||s.data().pedido||s.data().status==='cancelado')return false;
     tx.set(ref('pedidos/'+x.pid),clean(x.ped));if(x.conta)tx.set(ref('contas/'+x.kr),clean(x.conta));if(x.mov)tx.set(ref('movs/'+x.mid),clean(x.mov));bStock(tx,x.ch);tx.update(ref('delivery/'+d.id),{pedido:x.pid});return true});
-  if(ok){toast(`${CANAL[d.canal]} ${d.num} entrou na cozinha.`);if(autoPrint())imprimeComanda(x.ped)}});
+  if(ok){toast(`${CANAL[d.canal]} ${d.num} entrou na cozinha.`);}});
 /* cancelado no aplicativo: devolve o estoque e tira do financeiro (só acesso Total pode) */
 const cancelaDel=(d,p)=>umaVez('c'+d.id,async()=>{await runTransaction(fs,async tx=>{const s=await tx.get(ref('pedidos/'+p.id));if(!s.exists()||s.data().status==='cancelado')return;const a=s.data();let ch={};
     if(a.mov){const m=await tx.get(ref('movs/'+a.mov));ch=m.exists()?m.data().ch||{}:{};tx.delete(ref('movs/'+a.mov))}
@@ -678,6 +723,7 @@ const SUBS={atualizar:['Atualizar o app','Carregar a versão mais nova','<path d
   ideias:['Ideias de melhoria','Envie sugestões; a dona aprova','<path d="M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/>'],
   hist:['Histórico da equipe','Quem lançou, alterou ou apagou','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
   apps:['iFood e 99Food','Pedidos dos aplicativos entram sozinhos aqui','<path d="M5 17a2 2 0 104 0 2 2 0 00-4 0zM15 17a2 2 0 104 0 2 2 0 00-4 0z"/><path d="M9 17h6M3 6h9v8M15 8h3l3 5v4h-2"/>'],
+  impressora:['Impressora','Notinhas da cozinha e do cliente','<path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v7H6z"/>'],
   zerar:['Zerar lançamentos de teste','Começar do zero mantendo produtos e cadastros','<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>']};
 const ZERAR=[['pedidos','Vendas'],['encomendas','Pedidos online'],['delivery','Pedidos do iFood e do 99Food'],['movs','Produção, perdas, contagens e compras no estoque'],['compras','Compras'],['contas','Contas a pagar e a receber'],['caixas','Fechamentos de caixa'],['lotes','Lotes e validades']];
 const ic=(d,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -713,7 +759,8 @@ const DUV=[
   ['Como acho qualquer coisa rápido, inclusive coisas antigas?','Toque em "Buscar…" no menu (ou aperte Ctrl + K). Digite o nome do produto, do cliente, do fornecedor, um valor (ex.: 24,50) ou o número do pedido. Para ver o histórico, escolha o período (Hoje, 7 dias, Este mês, Mês passado ou Escolher datas) e, se quiser, o tipo (Pedidos, Compras, Contas, Estoque, Equipe). Com um período escolhido, nem precisa digitar: aparece tudo o que aconteceu nele.'],
   ['Como faço cada pessoa abrir numa tela diferente?','Em Configurações › Equipe, escolha "Abre em" para cada pessoa (ex.: churrasqueira → Cozinha; caixa → Balcão). Em Configurações › Aparência dá para escolher a tela inicial só deste aparelho.'],
   ['Como uso a tela de Balcão?','Na aba <a href="#balcao">Balcão</a>, toque nos produtos (os mais vendidos aparecem primeiro), ajuste a quantidade com + e −, escolha o tipo de venda e a forma de pagamento e toque em "Finalizar pedido". O pedido é salvo na hora, baixa o estoque e vai para a Cozinha.'],
-  ['Como imprimo a comanda?','Em cada pedido (Vendas ou Cozinha) tem o botão "Imprimir comanda", no tamanho de impressora térmica de 80 mm. Na aba Cozinha, marque "Imprimir comanda ao salvar pedido" para o computador da cozinha imprimir cada pedido sozinho. Na primeira vez, escolha a impressora térmica e marque para lembrar.'],
+  ['Como imprimo as notinhas?','Ligue a impressora em Configurações › <a href="#ajustes/impressora">Impressora</a> (só uma vez por computador). Depois, abra um pedido e toque em "Imprimir as duas vias": sai uma para a cozinha, sem preços, e uma para o cliente, com os valores. Na aba Cozinha, o botão "Imprimir" tira só a da cozinha.'],
+  ['Dá para imprimir sozinho?','Sim. No computador da impressora, ligue "Imprimir cada pedido novo" em Configurações › <a href="#ajustes/impressora">Impressora</a>. Vale para pedidos lançados em qualquer aparelho, com o app aberto ali. Se faltar papel ou a impressora estiver desligada, a aba Cozinha avisa e deixa imprimir de novo.'],
   ['E se a internet cair?','Pode continuar usando. Aparece uma faixa avisando que está sem internet; tudo o que você lançar fica guardado no aparelho e sobe sozinho quando a internet voltar. Só não feche o navegador antes de voltar a internet.'],
   ['Onde vejo o que cada pessoa fez?','Em Configurações › Histórico da equipe (para quem tem acesso Total). Mostra quem lançou, alterou ou apagou cada coisa, com data e hora. Dá para filtrar por pessoa.'],
   ['Como funciona a lista de compras automática?','Na aba <a href="#compras">Compras</a>, o app junta tudo o que está no estoque mínimo ou abaixo e separa pelo fornecedor da última compra. Toque em "Copiar para WhatsApp" para mandar o pedido ao fornecedor, ou em "Lançar compra" quando a mercadoria chegar. A compra abre sem itens: você escolhe um por um, ou abre "Itens em falta no estoque" e toca só nos que comprou. Para funcionar, informe o estoque mínimo em cada insumo.'],
@@ -906,6 +953,7 @@ function vAjustes(){const sub=(location.hash.split('/')[1]||'');const c=S.cfg,a=
     <div class="row" style="margin-top:12px"><button class="btn d" id="btZerar">Baixar cópia e zerar</button></div><p class="help" id="zMsg">${zRes}</p></div>`,
    hist:vHist,
    apps:vApps,
+   impressora:vImpressora,
    duvidas:vDuvidas,
    cardapio:vCardCfg,
    relatorios:()=>{setTimeout(()=>{location.hash='relatorios'},0);return ''},
@@ -976,7 +1024,7 @@ function vCardCfg(){const ci=S.cfg.card||{};const its=Object.entries(S.card).fil
 
 let zRes='',zConfV='',zEstV=false;
 document.addEventListener('input',e=>{if(e.target.id==='zConf')zConfV=e.target.value;if(e.target.id==='balQ'){BAL.q=e.target.value;render()}if(e.target.id==='balObs')BAL.obs=e.target.value});
-document.addEventListener('change',e=>{if(e.target.id==='balCli')BAL.cli=e.target.value;if(e.target.id==='autoPr'){localStorage.setItem('sj-autoprint',e.target.checked?'1':'0');toast(e.target.checked?'Este aparelho vai imprimir a comanda de cada pedido salvo.':'Impressão automática desligada neste aparelho.')}});
+document.addEventListener('change',e=>{if(e.target.id==='balCli')BAL.cli=e.target.value;if(e.target.id==='autoPr')ligaAuto(e.target.checked)});
 /* ---- sem internet ---- */
 function netAviso(){let b=$('#netBar');if(!b){b=document.createElement('div');b.id='netBar';b.setAttribute('role','status');document.body.appendChild(b)}b.hidden=navigator.onLine;const sy=$('#sync');if(sy&&!navigator.onLine)sy.textContent='Sem internet · guardando no aparelho';b.textContent='Sem internet. Pode continuar lançando: tudo fica guardado neste aparelho e sobe sozinho quando a internet voltar.'}
 addEventListener('offline',netAviso);addEventListener('online',()=>{netAviso();toast('Internet de volta. Enviando o que ficou guardado…')});setTimeout(netAviso,500);
@@ -1368,7 +1416,7 @@ function openPedido(pre){const vend=x=>x.tipo==='kit'||num(x.venda)>0;let itens=
       const pdoc={id:pid,num:n,t:Date.now(),data:dia,hora,cliente:f.cli.value,itens:its,subtotal:r2(c.sub),descTipo:f.dt.value,descValor:num(f.desc.value),desconto:c.des,taxaEntrega:c.tx,total:c.tot,taxaPagamento:c.taxaPg,custo:r2(c.cst),efeito:c.ef,voltaEstoque:c.ef==='devolucao'&&f.volta.checked,entrega:f.ent.value,pagamento:f.pg.value,tipoVenda:f.tv.value,tabela:f.tab.value,obs:f.obs.value.trim(),status:'ok',prep:c.ef==='devolucao'?'entregue':'novo',prepT:Date.now(),retirada:pre?.ret||'',mov:mid,conta:kr,por:S.email,porNome:S.nome||S.email};bSet(bt,'pedidos/'+pid,pdoc);
       bSet(bt,'movs/'+mid,movDoc('venda',`Pedido ${n}: ${its.map(i=>nf(i.q,2)+'× '+P(i.r).nome).join(', ')}`,ch,{id:mid,pedido:pid}));
       if(pre?.enc)bt.update(ref('encomendas/'+pre.enc),{status:'aceito',pedido:pid,aceitoPor:S.email,aceitoEm:Date.now()});
-      commit(bt,`Pedido ${n} salvo · ${brl(c.tot)}`);dlg.close();if(autoPrint()&&c.ef!=='devolucao')imprimeComanda(pdoc)});
+      commit(bt,`Pedido ${n} salvo · ${brl(c.tot)}`);dlg.close()});
     if(pre?.auto)setTimeout(()=>f.requestSubmit(),50)})}
 function verPedido(id){const p=S.pedidos.find(x=>x.id===id);if(!p)return;
   const txt=`*Pedido ${p.num} – Santa Jantinha*\n${brDia(p.data)} ${p.hora||''}\n${cliP(p)?'Cliente: '+cliP(p)+'\n':''}${(p.itens||[]).map(i=>`${nf(i.q,2)}× ${P(i.r)?.nome||i.nome||'?'} – ${brl(i.q*i.p)}`).join('\n')}\n${p.desconto?'Desconto: −'+brl(p.desconto)+'\n':''}${p.taxaEntrega?'Entrega: '+brl(p.taxaEntrega)+'\n':''}*Total: ${brl(p.total)}*\n${cadNome('pagamentos',p.pagamento)?'Pagamento: '+cadNome('pagamentos',p.pagamento)+'\n':''}${cadNome('entregas',p.entrega)?'Entrega: '+cadNome('entregas',p.entrega):''}${p.obs?'\nObs.: '+p.obs:''}`;
@@ -1377,8 +1425,8 @@ function verPedido(id){const p=S.pedidos.find(x=>x.id===id);if(!p)return;
   <div class="l"><span>Subtotal</span><b>${brl(p.subtotal)}</b></div>${p.desconto?`<div class="l"><span>Desconto${p.descTipo==='%'?` (${nf(p.descValor,2)}%)`:''}</span><b>− ${brl(p.desconto)}</b></div>`:''}${p.taxaEntrega?`<div class="l"><span>Taxa de entrega</span><b>${brl(p.taxaEntrega)}</b></div>`:''}<div class="l big"><span>Total</span><span>${brl(p.total)}</span></div>
   <div class="l"><span>Pagamento</span><b>${esc(cadNome('pagamentos',p.pagamento)||'—')}</b></div><div class="l"><span>Entrega</span><b>${esc(cadNome('entregas',p.entrega)||'—')}</b></div><div class="l"><span>Tipo de venda</span><b>${esc(cadNome('tiposvenda',p.tipoVenda)||'—')}</b></div>${p.obs?`<div class="l"><span>Observação</span><b>${esc(p.obs)}</b></div>`:''}<div class="l"><span>Registrado por</span><b>${esc(p.porNome||'')}</b></div></div>
   ${p.conta&&S.contas[p.conta]?`<div class="grp" style="margin:0">Conta a receber</div>${cardConta(S.contas[p.conta])}`:''}
-  <div class="row"><button type="button" class="btn" id="prP">Imprimir comanda</button><button type="button" class="btn" id="cpP">Copiar resumo para WhatsApp</button>${p.status!=='cancelado'&&adm()?'<button type="button" class="btn x" id="canP">Cancelar pedido (devolve o estoque)</button>':''}</div>`,f=>{
-    f.querySelector('#prP').addEventListener('click',()=>imprimeComanda(p));
+  <div class="row"><button type="button" class="btn" id="prP">Imprimir as duas vias</button><button type="button" class="btn" data-via="coz">Só cozinha</button><button type="button" class="btn" data-via="cli">Só cliente</button><button type="button" class="btn" id="cpP">Copiar resumo para WhatsApp</button>${p.status!=='cancelado'&&adm()?'<button type="button" class="btn x" id="canP">Cancelar pedido (devolve o estoque)</button>':''}</div>`,f=>{
+    f.querySelector('#prP').addEventListener('click',()=>imprimeVias(p));f.querySelectorAll('[data-via]').forEach(b=>b.addEventListener('click',()=>imprimeVias(p,b.dataset.via)));
     f.querySelector('#cpP').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(txt);toast('Resumo copiado.')}catch(_){toast('Não deu para copiar neste aparelho.')}});
     const c=f.querySelector('#canP');if(c)c.addEventListener('click',()=>confirmBtn(c,()=>{const m=S.movs.find(x=>x.id===p.mov);const ch=m?.ch||(()=>{const o={};(p.itens||[]).forEach(i=>baixaVenda(i.r,i.q,o));return o})();const bt=batch();bStock(bt,ch,-1);if(p.conta)bt.delete(ref('contas/'+p.conta));bt.update(ref('pedidos/'+p.id),{status:'cancelado',canceladoPor:S.email,canceladoEm:Date.now()});if(p.mov)bt.delete(ref('movs/'+p.mov));commit(bt,'Pedido cancelado.');dlg.close()}))})}
 
@@ -1481,7 +1529,11 @@ document.addEventListener('click',async e=>{
   else if(t.id==='rmGo'){carregaResumo()}
   else if(d.rmm){rmSt.mes=d.rmm;rmSt.res=null;carregaResumo()}
   else if(t.id==='balLimpa'){BAL.cart={};BAL.obs='';render()}
-  else if(d.cmd)imprimeComanda(S.pedidos.find(x=>x.id===d.cmd));
+  else if(d.cmd)imprimeVias(S.pedidos.find(x=>x.id===d.cmd),'coz');
+  else if(d.reimp){t.disabled=true;const f=impFalha.get(d.reimp),p=S.pedidos.find(x=>x.id===d.reimp);if(p)await imprimeVias(p,f?.qual);else{impFalha.delete(d.reimp);rerender()}}
+  else if(t.id==='impCon'){try{await escolheImp();localStorage.setItem('sj-imp','1');impOk=true;toast('Impressora conectada. Faça um teste.');rerender()}catch(e){if(e.name!=='NotFoundError')toast('Não consegui conectar. Tente de novo.')}}
+  else if(t.id==='impSai'){const p=await portaImp();await p?.forget?.().catch(()=>{});localStorage.removeItem('sj-imp');impOk=false;toast('Impressora desconectada do app.');rerender()}
+  else if(t.id==='impTeste'){t.disabled=true;const it=(q,nome,p)=>({q,nome,p});await imprimeVias({id:'teste',num:'TESTE',teste:true,data:hoje(),hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),cliNome:'João da Conceição',itens:[it(2,'Espeto de coração (exemplo)',10),it(1,'Jantinha completa com feijão, arroz e mandioca (exemplo)',25)],subtotal:45,total:45,obs:'Teste de impressão: sem cebola'});t.disabled=false}
   else if(d.lcp!=null&&t.dataset.lcp!==undefined){const g=listaCompras();try{await navigator.clipboard.writeText(txtLista(d.lcp,g[d.lcp]||[]));toast('Lista copiada. Cole no WhatsApp.')}catch(_){toast('Não deu para copiar neste aparelho.')}}
   else if(d.lcc!=null&&t.dataset.lcc!==undefined){openCompra('',d.lcc)}
   else if(d.prevd!=null){prevDia=+d.prevd;render()}
@@ -1536,7 +1588,7 @@ onAuthStateChanged(auth,async u=>{
     sub(query(collection(fs,'lotes'),orderBy('t','desc'),limit(400)),s=>S.lotes=s.docs.map(d=>({...d.data(),id:d.id})),'lotes');
     sub(query(collection(fs,'caixas'),orderBy('dia','desc'),limit(90)),s=>S.caixas=toMap(s),'caixas');
     sub(collection(fs,'cardapio'),s=>{S.card=toMap(s);if(!s.metadata.fromCache)S.cardOk=true},'cardapio');
-    sub(query(collection(fs,'pedidos'),orderBy('t','desc'),limit(400)),s=>{S.pedidos=s.docs.map(d=>({...d.data(),id:d.id}));avisaKds()},'pedidos');
+    sub(query(collection(fs,'pedidos'),orderBy('t','desc'),limit(400)),s=>{S.pedidos=s.docs.map(d=>({...d.data(),id:d.id}));avisaKds();agendaAuto()},'pedidos');
     if(adm()){sub(query(collection(fs,'compras'),orderBy('t','desc'),limit(60)),s=>S.compras=s.docs.map(d=>({...d.data(),id:d.id})),'compras');
       sub(collection(fs,'contas'),s=>S.contas=toMap(s),'contas');
       sub(collection(fs,'extrato'),s=>S.ext=s.docs.map(d=>({...d.data(),id:d.id})),'extrato')}
