@@ -27,6 +27,7 @@ export function escpos(vias){const o=[];
       else if(l.e!=null){const n=Math.floor(COLS/(l.w||1)),d=limpa(l.d),ls=quebra(l.e,n-d.length-1),u=ls.pop();ls.forEach(x=>linha(x,l));linha(u.padEnd(n-d.length)+d,l)}
       else quebra(l.t,Math.floor(COLS/(l.w||1))).forEach(x=>linha(x,l))}
     o.push(0x1D,0x21,0,0x1B,0x45,0,0x1B,0x64,5,0x1D,0xF9,0x20,0,0x1B,0x69)}
+  o.push(0x1D,0xF9,0x20,1); /* devolve a impressora em ESC/POS: é o modo que o programa do iFood usa (no ESC/Bema ele sai cheio de "B!!") */
   return new Uint8Array(o)}
 
 /* ---- conversa com a impressora ---- */
