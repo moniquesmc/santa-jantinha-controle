@@ -148,10 +148,14 @@ function viaCliente(p){const cli=cliP(p),k=comLoja(S.cfg.card),o=[{logo:1}];
   (p.itens||[]).forEach(i=>{o.push({e:`${nf(i.q,2)}x ${nomeIt(i)}`,d:brl(num(i.q)*num(i.p))});if(i.obs)o.push({t:'  '+i.obs})});o.push({hr:1});
   if(p.desconto||p.taxaEntrega)o.push({e:'Subtotal',d:brl(p.subtotal)});if(p.desconto)o.push({e:'Desconto',d:'-'+brl(p.desconto)});if(p.taxaEntrega)o.push({e:'Taxa de entrega',d:brl(p.taxaEntrega)});
   if(efeitoP(p)==='brinde')o.push({t:'Cortesia',b:1});
-  o.push({e:'TOTAL',d:brl(p.total),b:1,h:2},{e:'Pagamento',d:cadNome('pagamentos',p.pagamento)||'-'},{hr:1},{t:'Obrigada pela preferência!',c:1},...NOTA.frase.map(t=>({t,c:1,b:1})),{hr:1},{t:'Não é documento fiscal',c:1});return o}
+  o.push({e:'TOTAL',d:brl(p.total),b:1,h:2},{e:'Pagamento',d:cadNome('pagamentos',p.pagamento)||'-'},{hr:1},{t:'Obrigada pela preferência!',c:1},...NOTA.frase.map(t=>({t,c:1,b:1})),{hr:1},{t:p.canal==='ifood'?'Avalie a gente no iFood!':'Gostou? Avalie a gente!',c:1,b:1},{estrelas:1},{hr:1},{t:'Não é documento fiscal',c:1});return o}
+/* papelzinho avulso para pôr junto do pedido cuja via saiu pelo Gestor do iFood */
+const viaAvalia=()=>[{logo:1},{t:'Obrigada pela preferência!',c:1},...NOTA.frase.map(t=>({t,c:1,b:1})),{hr:1},{t:'Avalie a gente',c:1,b:1,w:2,h:2},{t:'no iFood!',c:1,b:1,w:2,h:2},{t:' '},{estrelas:1},{t:' '}];
+async function imprimeAvalia(){if(!impDireta()){imprimeJanela([viaAvalia()],'Avaliação');return}
+  try{await imprimeSerial(escpos([viaAvalia()]));toast('Papel de avaliação impresso.')}catch(e){console.warn('impressora',e);toast('O papel de avaliação não imprimiu. '+e.message)}}
 /* sem impressora USB ligada neste aparelho: usa a janela de impressão do navegador, uma via por página */
 function imprimeJanela(vias,tit){const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
-  const li=l=>{if(l.logo)return `<img src="${LOGO_PNG}" alt="Santa Jantinha" style="display:block;width:42mm;margin:0 auto 4px">`;if(l.hr)return '<hr>';const st=`${l.c?'text-align:center;':''}${l.b?'font-weight:700;':''}font-size:${[14,14,19,30][Math.max(l.w||1,l.h||1)]}px`;return l.e!=null?`<div class="t" style="${st}"><span>${esc(l.e)}</span><span>${esc(l.d)}</span></div>`:`<div style="${st}">${esc(l.t)}</div>`};
+  const li=l=>{if(l.logo)return `<img src="${LOGO_PNG}" alt="Santa Jantinha" style="display:block;width:42mm;margin:0 auto 4px">`;if(l.estrelas)return '<div style="text-align:center;font-size:30px;line-height:1.1;letter-spacing:4px">★★★★★</div>';if(l.hr)return '<hr>';const st=`${l.c?'text-align:center;':''}${l.b?'font-weight:700;':''}font-size:${[14,14,19,30][Math.max(l.w||1,l.h||1)]}px`;return l.e!=null?`<div class="t" style="${st}"><span>${esc(l.e)}</span><span>${esc(l.d)}</span></div>`:`<div style="${st}">${esc(l.t)}</div>`};
   const html=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(tit)}</title><style>@page{size:80mm auto;margin:3mm}body{font:14px/1.35 Arial,sans-serif;width:72mm;margin:0;color:#000}hr{border:0;border-top:1px dashed #000;margin:6px 0}.t{display:flex;justify-content:space-between;gap:8px}.t span:last-child{white-space:nowrap}section+section{break-before:page}</style></head><body>${vias.map(v=>`<section>${v.map(li).join('')}</section>`).join('')}</body></html>`;
   fr.contentDocument.open();fr.contentDocument.write(html);fr.contentDocument.close();setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){}setTimeout(()=>fr.remove(),60000)},300)}
 /* qual: 'est' (churrasqueira), 'coz', 'cli' ou nada (todas). Falha fica à vista até imprimir de novo. */
@@ -180,7 +184,9 @@ function vImpressora(){const lig=impDireta();return `<div class="panel">
   <div class="row" style="margin-top:16px"><button class="btn ${lig?'':'p'}" id="impCon">${lig?'Trocar de impressora':'Conectar impressora'}</button>${lig?'<button class="btn p" id="impTeste">Imprimir teste</button><button class="btn x" id="impSai">Desconectar</button>':''}</div>
   <p class="help" style="margin-top:12px">Na janela que abrir, escolha <b>MP-4200 TH Miniprinter</b> e toque em Conectar. É só uma vez por computador.</p>`}</div>
   ${avisoImp()}<div class="panel"><h3>Imprimir sozinho</h3><label class="chk"><input type="checkbox" id="autoPr" ${autoPrint()?'checked':''}> Imprimir cada pedido novo sem precisar tocar em nada (neste aparelho)</label>
-  <p class="help">Saem três notinhas: a da churrasqueira (só os espetos), a da cozinha (pedido inteiro) e a do cliente. Pedido sem espeto não gera a da churrasqueira. Vale para pedidos lançados em qualquer aparelho, inclusive os do iFood, com o app aberto aqui. Ligue em um computador só, para não sair repetido.</p></div>`}
+  <p class="help">Saem três notinhas: a da churrasqueira (só os espetos), a da cozinha (pedido inteiro) e a do cliente. Pedido sem espeto não gera a da churrasqueira. Vale para pedidos lançados em qualquer aparelho, inclusive os do iFood, com o app aberto aqui. Ligue em um computador só, para não sair repetido.</p></div>
+  <div class="panel"><h3>Avaliação do cliente</h3><div class="row"><button type="button" class="btn" data-avalia>Imprimir avaliação</button></div>
+  <p class="help" style="margin-top:12px">Papelzinho avulso com o pedido de avaliação e as estrelas, para juntar ao pedido que saiu pelo Gestor do iFood. Também está em Vendas. A notinha do cliente impressa pelo app já sai com ele.</p></div>`}
 
 /* ---- folha de medidas para colar na cozinha ---- */
 /* jantinhas: medidas ditadas pela Monique em 22/12/2026. Porções: o peso que está no cadastro do produto (tamanho da porção ou nome). Espetos ficam de fora, a pedido dela: a folha é só do que sai da cozinha */
@@ -622,7 +628,7 @@ function vVendas(){const d=filtro.dia;const ps=S.pedidos.filter(p=>p.data===d).s
   const tot=ok.reduce((s,p)=>s+num(p.total),0),desc=ok.reduce((s,p)=>s+num(p.desconto),0);
   const por=(k,c)=>{const m={};ok.forEach(p=>{const n=cadNome(c,p[k])||'Não informado';m[n]=(m[n]||0)+num(p.total)});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
   const bars=arr=>arr.length?arr.map(([n,v])=>`<div class="hb"><span>${esc(n)}</span><div class="bar"><i style="width:${tot?v/tot*100:0}%"></i></div><b>${brl(v)}</b></div>`).join(''):'<p class="muted">Sem vendas.</p>';
-  return hero('Vendas','Pedidos de venda com cliente, entrega, pagamento e desconto. Ao salvar, o estoque é atualizado.',`<button class="btn p" data-act="pedido">+ Novo pedido</button>`)+`<div class="wrap">
+  return hero('Vendas','Pedidos de venda com cliente, entrega, pagamento e desconto. Ao salvar, o estoque é atualizado.',`<button type="button" class="btn" data-avalia>Imprimir avaliação</button><button class="btn p" data-act="pedido">+ Novo pedido</button>`)+`<div class="wrap">
   ${secDel()}
   ${secEnc()}
   <div class="row"><label style="flex:0 1 220px">Dia<input type="date" id="diaV" value="${esc(d)}"></label></div>
@@ -1632,6 +1638,7 @@ document.addEventListener('click',async e=>{
   else if(d.cmdest)imprimeVias(S.pedidos.find(x=>x.id===d.cmdest),'est');
   else if(d.reimp){t.disabled=true;const f=impFalha.get(d.reimp),p=S.pedidos.find(x=>x.id===d.reimp);if(p)await imprimeVias(p,f?.qual);else{impFalha.delete(d.reimp);rerender()}}
   else if(t.id==='impCon'){try{await escolheImp();localStorage.setItem('sj-imp','1');impOk=true;toast('Impressora conectada. Faça um teste.');rerender()}catch(e){if(e.name!=='NotFoundError')toast('Não consegui conectar. Tente de novo.')}}
+  else if(d.avalia!==undefined){t.disabled=true;await imprimeAvalia();t.disabled=false}
   else if(t.id==='medImp'){t.disabled=true;await imprimeMedidas();t.disabled=false}
   else if(t.id==='impSai'){const p=await portaImp();await p?.forget?.().catch(()=>{});localStorage.removeItem('sj-imp');impOk=false;toast('Impressora desconectada do app.');rerender()}
   else if(t.id==='impTeste'){t.disabled=true;const it=(q,nome,p)=>({q,nome,p});await imprimeVias({id:'teste',num:'TESTE',teste:true,data:hoje(),hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),cliNome:'João da Conceição',itens:[it(2,'Espeto de coração (exemplo)',10),it(1,'Jantinha completa com feijão, arroz e mandioca (exemplo)',25)],subtotal:45,total:45,obs:'Teste de impressão: sem cebola'});t.disabled=false}
