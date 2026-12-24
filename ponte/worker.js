@@ -4,7 +4,9 @@
 // Secrets (Settings > Variables and Secrets, tipo Secret):
 //   IFOOD_CLIENT_ID, IFOOD_CLIENT_SECRET   códigos do aplicativo no portal do iFood
 //   FIREBASE_CONTA                         conteúdo inteiro do arquivo .json da conta de serviço
-// Variável opcional (texto):
+// Gatilho (Settings > Trigger events > Cron): * * * * *  busca os pedidos a cada 30 segundos, mesmo com o app fechado.
+// Variáveis opcionais (texto):
+//   INICIO = data e hora da ligação, ex. 2026-12-22T20:00:00-03:00: pedidos feitos antes dela não entram (já foram lançados à mão)
 //   PRESENCA = "sim"  a ponte mantém a loja online no iFood (padrão: quem mantém é o Gestor de Pedidos)
 
 const IFOOD = 'https://merchant-api.ifood.com.br';
@@ -70,22 +72,27 @@ async function gravar(env, caminho, d, antes, mascara) {
 }
 
 /* ---------- iFood ---------- */
+// O token guarda as lojas autorizadas na hora em que foi criado; renovar a cada 30 min faz uma autorização nova valer logo.
+const MAX_TOKEN = 30 * 60e3;
 let iTok = null;
 async function tokenIfood(env, novo) {
   if (!novo && iTok && iTok.exp > Date.now() + 60e3) return iTok.v;
-  if (!novo) { const g = await ler(env, 'ponte/ifood'); if (g && g.d.exp > Date.now() + 60e3 && g.d.cli === env.IFOOD_CLIENT_ID) { iTok = { v: g.d.token, exp: g.d.exp }; return iTok.v; } }
+  if (!novo) { const g = await ler(env, 'ponte/ifood'); if (g && g.d.exp > Date.now() + 60e3 && g.d.exp <= Date.now() + MAX_TOKEN && g.d.cli === env.IFOOD_CLIENT_ID) { iTok = { v: g.d.token, exp: g.d.exp }; return iTok.v; } }
   if (!env.IFOOD_CLIENT_ID || !env.IFOOD_CLIENT_SECRET) throw new Erro(503, 'Faltam os códigos do iFood na Cloudflare.');
   const r = await fetch((env.IFOOD_URL || IFOOD) + '/authentication/v1.0/oauth/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grantType: 'client_credentials', clientId: env.IFOOD_CLIENT_ID, clientSecret: env.IFOOD_CLIENT_SECRET }) });
-  if (!r.ok) throw new Erro(502, 'O iFood não aceitou os códigos do aplicativo (' + r.status + ').');
+  if (!r.ok) {
+    const e = await r.json().catch(() => null), m = String(e?.error?.message || e?.message || '').slice(0, 150);
+    throw new Erro(502, 'O iFood não aceitou os códigos do aplicativo (' + r.status + (m ? ': ' + m : '') + ').');
+  }
   const j = await r.json();
-  iTok = { v: j.accessToken, exp: Date.now() + n(j.expiresIn) * 1000 };
+  iTok = { v: j.accessToken, exp: Date.now() + Math.min(n(j.expiresIn) * 1000, MAX_TOKEN) };
   await gravar(env, 'ponte/ifood', { token: iTok.v, exp: iTok.exp, cli: env.IFOOD_CLIENT_ID });
   return iTok.v;
 }
 async function ifood(env, metodo, caminho, corpo) {
   for (let i = 0; ; i++) {
     const r = await fetch((env.IFOOD_URL || IFOOD) + caminho, { method: metodo, headers: { authorization: 'Bearer ' + await tokenIfood(env, i > 0), ...(corpo !== undefined ? { 'content-type': 'application/json' } : {}) }, body: corpo !== undefined ? JSON.stringify(corpo) : undefined });
-    if (r.status === 401 && i === 0) continue;
+    if ((r.status === 401 || r.status === 403) && i === 0) continue;
     const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch { /* resposta sem JSON */ }
     return { ok: r.ok, status: r.status, j };
   }
@@ -144,6 +151,7 @@ async function trataEvento(env, e) {
     if (!at || patch) {
       const r = await ifood(env, 'GET', '/order/v1.0/orders/' + e.orderId);
       if (!r.ok) { if (r.status === 404 && Date.now() - ms(e.createdAt) > 20 * 60e3) return; throw new Erro(503, 'Pedido ainda não disponível no iFood (' + r.status + ').'); }
+      if (!at && ms(r.j.createdAt) < ms(env.INICIO)) return;
       base = { ...(base || { id: 'ifood_' + e.orderId, canal: 'ifood', orderId: e.orderId }), ...traduz(r.j) };
       if (patch) { base.alterado = true; base.patches = [...(at?.d.patches || []), e.id].slice(-10); }
     }
@@ -165,9 +173,10 @@ async function webhook(req, env) {
   for (const e of Array.isArray(ev) ? ev : [ev]) await trataEvento(env, e);
   return new Response(null, { status: 202 });
 }
-// Busca o que o webhook possa ter perdido. O app chama ao abrir e a cada 5 minutos.
+// Busca os pedidos novos. Roda pelo gatilho da Cloudflare e quando o app abre (e a cada 5 minutos).
+// excludeHeartbeat: a busca não conta como presença, então a ponte nunca abre a loja sozinha.
 async function sincroniza(env) {
-  const r = await ifood(env, 'GET', '/events/v1.0/events:polling');
+  const r = await ifood(env, 'GET', '/events/v1.0/events:polling' + (env.PRESENCA === 'sim' ? '' : '?excludeHeartbeat=true'));
   if (r.status === 204) return { eventos: 0 };
   if (!r.ok) throw new Erro(502, 'O iFood não respondeu à busca de pedidos (' + r.status + ').');
   const evs = (Array.isArray(r.j) ? r.j : []).sort((a, b) => ms(a.createdAt) - ms(b.createdAt)), feitos = [];
@@ -219,6 +228,12 @@ async function comando(req, env) {
 }
 
 export default {
+  async scheduled(_ev, env) {
+    for (let i = 0; i < 2; i++) {
+      if (i) await new Promise(r => setTimeout(r, env.ESPERA_MS ? +env.ESPERA_MS : 30e3));
+      try { await sincroniza(env); } catch (e) { console.error('agendado', e.message); }
+    }
+  },
   async fetch(req, env) {
     const u = new URL(req.url), o = req.headers.get('origin') || '', ori = [...ORIGENS, ...(env.ORIGEM_TESTE ? [env.ORIGEM_TESTE] : [])];
     const cors = ori.includes(o) ? { 'access-control-allow-origin': o, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST', 'access-control-max-age': '86400', vary: 'Origin' } : {};
